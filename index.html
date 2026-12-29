@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 
-<title>里程查詢與請領金額計算</title>
+<title>出差旅費請領金額試算⊙⊙</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -194,6 +194,18 @@
   .rates-box label{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
   .rates-box input{width:72px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;
     background:var(--panel);color:var(--ink);font:inherit}
+
+  .seg-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+  .seg-label{font-weight:700;font-size:14px;min-width:64px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--panel2)}
+  .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:700;
+    padding:8px 16px;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+  .misc-grid{display:grid;grid-template-columns:1fr 84px 84px;gap:8px 10px;align-items:center;width:100%;font-size:14px}
+  .misc-grid input{width:84px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;
+    background:var(--panel);color:var(--ink);font:inherit}
+  .misc-head{color:var(--muted);text-align:center;font-size:13px}
+  .misc-note{width:100%;margin:2px 0 0;font-size:13px;line-height:1.6;color:var(--muted)}
 </style>
 
 <meta name="theme-color" content="#0b6e5d" />
@@ -221,7 +233,7 @@
 </head>
 <body>
 <div id="pwa-bar">
-  <span class="ver">差旅費請領 v1.1.0 (作者:胡小智)</span>
+  <span class="ver">差旅費請領 v2.1.0 (作者:胡小智⊙▽⊙)</span>
   <button id="pwa-check" type="button">檢查更新</button>
   <button id="pwa-install" class="primary" type="button" hidden>安裝 App</button>
 </div>
@@ -285,6 +297,47 @@
           <button type="button" class="btn-text" id="reset-rates">還原 3／2 元</button>
         </div>
 
+        <div class="seg-row">
+          <span class="seg-label">出差性質</span>
+          <div class="seg" role="group" aria-label="出差性質">
+            <button type="button" id="trip-duty" aria-pressed="true">公差</button>
+            <button type="button" id="trip-leave" aria-pressed="false">公假（具公差性質）</button>
+          </div>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">雜費天數</span>
+          <div class="seg" role="group" aria-label="雜費天數">
+            <button type="button" id="day-full" aria-pressed="true">一日</button>
+            <button type="button" id="day-half" aria-pressed="false">半日</button>
+          </div>
+        </div>
+        <div class="seg-row">
+          <span class="seg-label">出差區域</span>
+          <div class="seg" role="group" aria-label="出差區域">
+            <button type="button" id="area-in" aria-pressed="false">縣內</button>
+            <button type="button" id="area-out" aria-pressed="true">縣外</button>
+          </div>
+          <span class="default-note" id="area-note">查詢後依起訖縣市自動判斷，可手動更正</span>
+        </div>
+
+        <div class="rates-box misc-box">
+          <span class="rates-title">雜費金額設定（元）</span>
+          <div class="misc-grid">
+            <span></span><span class="misc-head">一日</span><span class="misc-head">半日</span>
+            <span>縣外 30 公里以上</span>
+            <input type="number" id="misc-out30-full" min="0" step="10" inputmode="numeric" value="400" aria-label="縣外30公里以上一日雜費">
+            <input type="number" id="misc-out30-half" min="0" step="10" inputmode="numeric" value="200" aria-label="縣外30公里以上半日雜費">
+            <span>縣外未滿 30 公里</span>
+            <input type="number" id="misc-out-full" min="0" step="10" inputmode="numeric" value="200" aria-label="縣外未滿30公里一日雜費">
+            <input type="number" id="misc-out-half" min="0" step="10" inputmode="numeric" value="100" aria-label="縣外未滿30公里半日雜費">
+            <span>縣內 5 公里以上</span>
+            <input type="number" id="misc-in-full" min="0" step="10" inputmode="numeric" value="200" aria-label="縣內5公里以上一日雜費">
+            <input type="number" id="misc-in-half" min="0" step="10" inputmode="numeric" value="100" aria-label="縣內5公里以上半日雜費">
+          </div>
+          <button type="button" class="btn-text" id="reset-misc">還原預設雜費</button>
+          <p class="misc-note">縣內單程未滿 5 公里：交通費與雜費均無法請領。附註：出差雜費未達半日以半日計，超過半日但未達一日以一日計算。</p>
+        </div>
+
         <button type="submit" class="go" id="go">查詢里程並計算金額</button>
         <p class="source-note">公里數由 OpenStreetMap 實際道路路線查詢（地點定位：Nominatim；路線：Valhalla），非 Google Maps 計算。下方附 Google Maps 路線預覽可對照；若請領須以 Google Maps 公里數為準，可在結果中手動修正公里數，金額會即時重算。</p>
         <div class="error" id="error" role="alert"></div>
@@ -294,7 +347,7 @@
     <div>
       <section class="receipt" aria-labelledby="result-title" aria-live="polite">
         <div id="empty-state" class="empty-state">
-          <div class="r-label" id="result-title">來回請領金額</div>
+          <div class="r-label" id="result-title">請領金額合計（交通費＋雜費）</div>
           <div class="amount-row"><span class="amount">—<small>元</small></span></div>
           <div class="example">
             尚未查詢。計算方式：<b>單程公里 × 2（來回）× 每公里費率</b>，四捨五入至整數元。<br>
@@ -303,7 +356,7 @@
         </div>
 
         <div id="result" hidden>
-          <div class="r-label">來回請領金額</div>
+          <div class="r-label">請領金額合計（交通費＋雜費）</div>
           <div class="r-route" id="r-route"></div>
           <div class="r-resolved" id="r-resolved"></div>
           <div class="amount-row">
@@ -361,7 +414,14 @@
   function storeGet(k){ try { return window.localStorage.getItem(k); } catch(e){ return null; } }
   function storeSet(k,v){ try { window.localStorage.setItem(k,v); } catch(e){} }
   function storeDel(k){ try { window.localStorage.removeItem(k); } catch(e){} }
+  var MISC_DEFAULT = { out30:{full:400,half:200}, out:{full:200,half:100}, in:{full:200,half:100} };
+  var MISC = JSON.parse(JSON.stringify(MISC_DEFAULT));
+  var tripType = "duty";   // duty=公差, leave=公假(具公差性質)
+  var dayType = "full";    // full=一日, half=半日
+  var areaType = "out";    // in=縣內, out=縣外 (auto-judged after query, user can override)
   try {
+    var savedMisc = JSON.parse(storeGet("mileage-misc") || "null");
+    if (savedMisc && savedMisc.out30 && savedMisc.out && savedMisc.in) MISC = savedMisc;
     var savedRates = JSON.parse(storeGet("mileage-rates") || "null");
     if (savedRates && savedRates.car > 0 && savedRates.moto > 0) RATES = savedRates;
     var savedFavs = JSON.parse(storeGet("mileage-favorites") || "[]");
@@ -377,6 +437,26 @@
 
   function fmtKm(km){ return (Math.round(km*10)/10).toFixed(1); }
   function amountFor(km, veh){ return Math.round(km * 2 * RATES[veh]); }
+  // Returns {transport, misc, total, miscRule, blocked}
+  function claimFor(km, veh){
+    var transport = amountFor(km, veh);
+    if (areaType === "in" && km < 5){
+      return { transport: 0, misc: 0, total: 0, blocked: true,
+               miscRule: "縣內單程未滿 5 公里，交通費與雜費均無法請領" };
+    }
+    var cat, catLabel;
+    if (areaType === "out" && km >= 30){ cat = "out30"; catLabel = "縣外 30 公里以上"; }
+    else if (areaType === "out"){ cat = "out"; catLabel = "縣外未滿 30 公里"; }
+    else { cat = "in"; catLabel = "縣內 5 公里以上"; }
+    var misc = 0, miscRule;
+    if (tripType === "leave"){
+      miscRule = "公假（具公差性質）不得請領雜費";
+    } else {
+      misc = MISC[cat][dayType];
+      miscRule = catLabel + "・" + (dayType === "full" ? "一日" : "半日");
+    }
+    return { transport: transport, misc: misc, total: transport + misc, blocked: false, miscRule: miscRule };
+  }
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 
   /* ---------- default origin ---------- */
@@ -492,6 +572,53 @@
   });
   renderFavorites();
 
+
+  /* ---------- trip type / days / area / misc settings ---------- */
+  function refreshSeg(){
+    $("trip-duty").setAttribute("aria-pressed", tripType === "duty" ? "true" : "false");
+    $("trip-leave").setAttribute("aria-pressed", tripType === "leave" ? "true" : "false");
+    $("day-full").setAttribute("aria-pressed", dayType === "full" ? "true" : "false");
+    $("day-half").setAttribute("aria-pressed", dayType === "half" ? "true" : "false");
+    $("area-in").setAttribute("aria-pressed", areaType === "in" ? "true" : "false");
+    $("area-out").setAttribute("aria-pressed", areaType === "out" ? "true" : "false");
+  }
+  function segChanged(){
+    refreshSeg();
+    if (current){ renderResult(); saveHistoryEntry(current); }
+  }
+  $("trip-duty").addEventListener("click", function(){ tripType = "duty"; segChanged(); });
+  $("trip-leave").addEventListener("click", function(){ tripType = "leave"; segChanged(); });
+  $("day-full").addEventListener("click", function(){ dayType = "full"; segChanged(); });
+  $("day-half").addEventListener("click", function(){ dayType = "half"; segChanged(); });
+  $("area-in").addEventListener("click", function(){ areaType = "in"; $("area-note").textContent = "已手動設定為縣內"; segChanged(); });
+  $("area-out").addEventListener("click", function(){ areaType = "out"; $("area-note").textContent = "已手動設定為縣外"; segChanged(); });
+  refreshSeg();
+
+  var MISC_FIELDS = [
+    ["misc-out30-full","out30","full"],["misc-out30-half","out30","half"],
+    ["misc-out-full","out","full"],["misc-out-half","out","half"],
+    ["misc-in-full","in","full"],["misc-in-half","in","half"]
+  ];
+  function refreshMiscUI(){
+    MISC_FIELDS.forEach(function(f){ $(f[0]).value = MISC[f[1]][f[2]]; });
+  }
+  MISC_FIELDS.forEach(function(f){
+    $(f[0]).addEventListener("input", function(){
+      var v = parseFloat(this.value);
+      if (!isFinite(v) || v < 0) return;
+      MISC[f[1]][f[2]] = Math.round(v);
+      storeSet("mileage-misc", JSON.stringify(MISC));
+      if (current){ renderResult(); saveHistoryEntry(current); }
+    });
+  });
+  $("reset-misc").addEventListener("click", function(){
+    MISC = JSON.parse(JSON.stringify(MISC_DEFAULT));
+    storeSet("mileage-misc", JSON.stringify(MISC));
+    refreshMiscUI();
+    if (current){ renderResult(); saveHistoryEntry(current); }
+  });
+  refreshMiscUI();
+
   /* ---------- vehicle ---------- */
   function setVehicle(v, fromUser){
     vehicle = v;
@@ -551,12 +678,15 @@
   function geocode(text){
     var coords = parseCoords(text);
     if (coords) return Promise.resolve(coords);
-    var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=zh-TW&q=" + encodeURIComponent(text);
+    var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=zh-TW&q=" + encodeURIComponent(text);
     return fetch(url, { headers: { "Accept": "application/json" } })
       .then(function(r){ if (!r.ok) throw new Error("geocode-http"); return r.json(); })
       .then(function(list){
         if (!list || !list.length) return null;
-        return { lat: parseFloat(list[0].lat), lon: parseFloat(list[0].lon), name: list[0].display_name || text };
+        var addr = list[0].address || {};
+        var county = addr.county || addr.city || addr.state || "";
+        return { lat: parseFloat(list[0].lat), lon: parseFloat(list[0].lon),
+                 name: list[0].display_name || text, county: county.replace(/台/g, "臺") };
       });
   }
   function routeKm(a, b, veh){
@@ -605,6 +735,14 @@
         km: km, queriedKm: km, minutes: res.r.minutes, manual: false,
         resolvedOrigin: res.a.name, resolvedDest: res.b.name
       };
+      if (res.a.county && res.b.county){
+        areaType = (res.a.county === res.b.county) ? "in" : "out";
+        $("area-note").textContent = "自動判斷：" + res.a.county + " → " + res.b.county +
+          "，為" + (areaType === "in" ? "縣內" : "縣外") + "（可手動更正）";
+        refreshSeg();
+      } else {
+        $("area-note").textContent = "無法自動判斷縣內／縣外，請手動選擇";
+      }
       renderResult();
       updateMapLinks(origin, destination, vehAtQuery);
       saveHistoryEntry(current);
@@ -637,7 +775,8 @@
     $("empty-state").hidden = true;
     $("result").hidden = false;
     var km = current.km, rate = RATES[current.vehicle];
-    var amount = amountFor(km, current.vehicle);
+    var claim = claimFor(km, current.vehicle);
+    var amount = claim.total;
     $("r-route").innerHTML = esc(current.origin) + '<span class="arrow">→</span>' + esc(current.destination);
     var resolved = "";
     if (current.resolvedOrigin && current.resolvedOrigin !== current.origin) resolved += "起點定位：" + current.resolvedOrigin;
@@ -645,9 +784,13 @@
     $("r-resolved").textContent = resolved;
     $("r-resolved").style.display = resolved ? "" : "none";
     $("r-amount").textContent = amount.toLocaleString("zh-TW");
-    $("r-tag").textContent = VEH_LABEL[current.vehicle] + "・來回兩趟";
+    $("r-tag").textContent = VEH_LABEL[current.vehicle] + "・" +
+      (tripType === "duty" ? "公差" : "公假（具公差性質）") + "・" + (dayType === "full" ? "一日" : "半日");
     $("r-formula").innerHTML =
-      fmtKm(km) + " 公里 × 2（來回）× " + rate + " 元 ＝ " + amount.toLocaleString("zh-TW") + " 元" +
+      "交通費：" + fmtKm(km) + " 公里 × 2（來回）× " + rate + " 元 ＝ " + claim.transport.toLocaleString("zh-TW") + " 元" +
+      "<br>雜費：" + claim.misc.toLocaleString("zh-TW") + " 元（" + esc(claim.miscRule) + "）" +
+      "<br>合計：" + claim.transport.toLocaleString("zh-TW") + " ＋ " + claim.misc.toLocaleString("zh-TW") +
+      " ＝ " + amount.toLocaleString("zh-TW") + " 元" +
       '<br><span class="dim">' + (current.manual && current.queriedKm === null
         ? "公里數為手動輸入，金額四捨五入至整數元"
         : current.manual
@@ -706,7 +849,7 @@
     var list = loadHistory();
     var record = {
       id: entry.id, origin: entry.origin, destination: entry.destination,
-      vehicle: entry.vehicle, km: entry.km, amount: amountFor(entry.km, entry.vehicle),
+      vehicle: entry.vehicle, km: entry.km, amount: claimFor(entry.km, entry.vehicle).total,
       manual: !!entry.manual, ts: Date.now()
     };
     var idx = -1;
