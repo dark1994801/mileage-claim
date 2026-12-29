@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+
+<title>里程查詢與請領金額計算</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#edf1ef; --panel:#ffffff; --panel2:#f4f7f5; --ink:#15211d; --muted:#5c6b65;
+    --line:#d8e0dc; --accent:#0b6e5d; --accent-ink:#ffffff; --accent-soft:#e2f0eb;
+    --amber:#b45309; --amber-soft:#fdf0dd; --danger:#b3261e; --danger-soft:#fbe9e7;
+    --receipt:#0d3b33; --receipt-ink:#f2f7f4; --receipt-muted:#a9c6bc; --receipt-line:#2a5a4f;
+    --shadow:0 10px 30px rgba(13,59,51,.10);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1412; --panel:#16201c; --panel2:#1b2722; --ink:#e8efec; --muted:#9db0a7;
+      --line:#2a3a34; --accent:#2fbfa3; --accent-ink:#06231c; --accent-soft:#17352d;
+      --amber:#f0b269; --amber-soft:#3a2a16; --danger:#f2a49e; --danger-soft:#3d1d1a;
+      --receipt:#0a2e28; --receipt-ink:#f2f7f4; --receipt-muted:#a9c6bc; --receipt-line:#245046;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    font-variant-numeric:tabular-nums;
+  }
+  .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 48px}
+  .lede{font-size:15px;line-height:1.65;color:var(--muted);margin:2px 2px 16px;max-width:640px}
+  .lede strong{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:880px){ .grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start} }
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+  .card h2{font-size:17px;font-weight:900;margin:0 0 14px;letter-spacing:.01em}
+  label.field{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:0 0 6px}
+  .input-row{position:relative}
+  .input-row svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:19px;height:19px;color:var(--accent);pointer-events:none}
+  input[type="text"],input[type="number"]{
+    width:100%;min-height:50px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel2);
+    color:var(--ink);font:inherit;font-size:16px;padding:12px 14px 12px 42px;outline:none;
+  }
+  input[type="number"]{padding-left:14px}
+  input:focus{border-color:var(--accent);background:var(--panel)}
+  input::placeholder{color:var(--muted);opacity:.75}
+  .route-line{display:flex;align-items:center;gap:10px;margin:6px 0 6px 22px}
+  .route-line .dots{width:2px;height:26px;background:repeating-linear-gradient(var(--line) 0 4px,transparent 4px 8px)}
+  .swap{
+    margin-left:auto;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;
+    border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--muted);
+    font:inherit;font-size:13px;font-weight:700;cursor:pointer;
+  }
+  .swap svg{width:15px;height:15px}
+  .swap:active{transform:scale(.97)}
+  .default-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+  .btn-ghost{
+    display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:9px 14px;border-radius:999px;
+    border:1.5px solid var(--accent);background:var(--accent-soft);color:var(--accent);
+    font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;
+  }
+  .btn-ghost svg{width:15px;height:15px;flex:none}
+  .btn-ghost[disabled]{opacity:.45;cursor:default}
+  .btn-text{
+    min-height:42px;padding:9px 10px;border:0;background:none;color:var(--danger);
+    font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;
+  }
+  .default-note{font-size:13px;color:var(--muted);line-height:1.5}
+  .default-note b{color:var(--ink)}
+  .vehicle{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
+  .vehicle button{
+    display:flex;align-items:center;gap:12px;min-height:64px;padding:12px 14px;text-align:left;
+    border:1.5px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--ink);
+    font:inherit;cursor:pointer;
+  }
+  .vehicle button svg{width:34px;height:26px;flex:none;color:var(--muted)}
+  .vehicle button .v-name{display:block;font-size:16px;font-weight:900}
+  .vehicle button .v-rate{display:block;font-size:12.5px;color:var(--muted);margin-top:1px}
+  .vehicle button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+  .vehicle button[aria-pressed="true"] svg{color:var(--accent)}
+  .go{
+    width:100%;min-height:56px;margin-top:18px;border:0;border-radius:14px;background:var(--accent);
+    color:var(--accent-ink);font:inherit;font-size:17px;font-weight:900;letter-spacing:.04em;cursor:pointer;
+  }
+  .go[disabled]{opacity:.55;cursor:wait}
+  .go:active:not([disabled]){transform:scale(.99)}
+  .source-note{font-size:12.5px;line-height:1.65;color:var(--muted);margin:14px 2px 0}
+  .error{
+    display:none;margin-top:16px;padding:14px 16px;border-radius:12px;background:var(--danger-soft);
+    color:var(--danger);font-size:14.5px;line-height:1.65;font-weight:500;
+  }
+  .error.show{display:block}
+  .error .manual-fallback{margin-top:12px;color:var(--ink)}
+  .error .manual-fallback label{font-size:13px;font-weight:700;display:block;margin-bottom:6px}
+  .error .manual-fallback .row{display:flex;gap:8px}
+  .error .manual-fallback input{flex:1;background:var(--panel)}
+  .error .manual-fallback button{
+    min-height:50px;padding:0 18px;border:0;border-radius:12px;background:var(--accent);
+    color:var(--accent-ink);font:inherit;font-weight:900;cursor:pointer;white-space:nowrap;
+  }
+
+  /* receipt / result */
+  .receipt{background:var(--receipt);color:var(--receipt-ink);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;overflow:hidden}
+  .receipt .r-label{font-size:13px;font-weight:700;color:var(--receipt-muted);letter-spacing:.14em}
+  .receipt .r-route{font-size:15px;font-weight:700;line-height:1.6;margin-top:6px;word-break:break-word}
+  .receipt .r-route .arrow{color:var(--receipt-muted);margin:0 6px}
+  .receipt .r-resolved{font-size:12px;line-height:1.6;color:var(--receipt-muted);margin-top:4px;word-break:break-word}
+  .amount-row{display:flex;align-items:baseline;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .amount{font-size:clamp(46px,9vw,64px);font-weight:900;line-height:1;letter-spacing:-.01em}
+  .amount small{font-size:20px;font-weight:700;margin-left:4px}
+  .amount-tag{font-size:12.5px;font-weight:700;color:var(--receipt);background:#f5c26b;border-radius:999px;padding:4px 11px}
+  .formula{
+    margin-top:16px;padding:13px 15px;border:1px dashed var(--receipt-line);border-radius:12px;
+    font-size:15.5px;font-weight:700;line-height:1.7;word-break:break-word;
+  }
+  .formula .dim{color:var(--receipt-muted);font-weight:500;font-size:13.5px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+  .stat{border-top:1px solid var(--receipt-line);padding-top:10px}
+  .stat .s-label{font-size:11.5px;color:var(--receipt-muted);font-weight:700;letter-spacing:.08em}
+  .stat .s-value{font-size:19px;font-weight:900;margin-top:3px}
+  .stat .s-value small{font-size:12.5px;font-weight:500;color:var(--receipt-muted)}
+  .manual-box{margin-top:18px;padding-top:16px;border-top:1px solid var(--receipt-line)}
+  .manual-box label{font-size:13px;font-weight:700;color:var(--receipt-muted);display:block;margin-bottom:7px}
+  .manual-box .row{display:flex;gap:8px;align-items:stretch}
+  .manual-box input{
+    flex:1;min-width:0;min-height:50px;background:rgba(255,255,255,.08);border:1.5px solid var(--receipt-line);
+    color:var(--receipt-ink);border-radius:12px;padding:10px 14px;font-size:17px;font-weight:700;
+  }
+  .manual-box input:focus{border-color:#f5c26b;background:rgba(255,255,255,.12)}
+  .manual-box .unit{display:flex;align-items:center;font-weight:700;color:var(--receipt-muted)}
+  .manual-box .restore{
+    min-height:50px;padding:0 14px;border:1.5px solid var(--receipt-line);border-radius:12px;background:none;
+    color:var(--receipt-ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;display:none;
+  }
+  .manual-box .restore.show{display:block}
+  .manual-note{font-size:12.5px;color:var(--receipt-muted);line-height:1.6;margin-top:8px}
+  .empty-state .example{
+    margin-top:16px;padding:13px 15px;border:1px dashed var(--receipt-line);border-radius:12px;
+    font-size:14.5px;line-height:1.8;color:var(--receipt-muted);
+  }
+  .empty-state .example b{color:var(--receipt-ink)}
+  .map-box{margin-top:16px}
+  .map-frame{width:100%;height:300px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel2);display:block}
+  .map-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+  .btn-map{
+    display:inline-flex;align-items:center;gap:7px;min-height:46px;padding:10px 18px;border-radius:999px;
+    background:var(--ink);color:var(--bg);text-decoration:none;font-size:14.5px;font-weight:900;
+  }
+  .btn-map svg{width:16px;height:16px}
+  .map-note{font-size:12.5px;color:var(--muted);line-height:1.65;margin-top:10px}
+
+  /* history */
+  .history{margin-top:16px}
+  .history-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .history-head h2{margin:0}
+  .history-empty{color:var(--muted);font-size:14px;line-height:1.7;margin:12px 0 2px}
+  .hist-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+  .hist-item{
+    display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 15px;min-height:56px;
+    border:1px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--ink);font:inherit;cursor:pointer;
+  }
+  .hist-item .h-main{flex:1;min-width:0}
+  .hist-item .h-route{font-size:14.5px;font-weight:700;line-height:1.5;word-break:break-word}
+  .hist-item .h-meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .hist-item .h-amount{font-size:18px;font-weight:900;color:var(--accent);white-space:nowrap}
+  .hist-item .h-amount small{font-size:12px;font-weight:700}
+  .hist-del{
+    flex:none;width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--muted);
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
+  }
+  .hist-del svg{width:17px;height:17px}
+  .hist-row{display:flex;gap:6px;align-items:stretch}
+  .hist-row .hist-item{flex:1}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  @media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+</style>
+
+<meta name="theme-color" content="#0b6e5d" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="里程請領" />
+<meta name="description" content="輸入起訖地點查詢里程，依汽車或機車費率計算來回請領金額。" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon.svg" />
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+<style>
+  #pwa-bar{position:sticky;top:0;z-index:50;display:flex;gap:8px;align-items:center;justify-content:flex-end;
+    padding:8px 16px;background:color-mix(in srgb, var(--bg) 88%, transparent);backdrop-filter:blur(8px)}
+  #pwa-bar .ver{margin-right:auto;font-size:12px;color:var(--muted)}
+  #pwa-bar button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;
+    padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+  #pwa-bar button.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+  #pwa-update{display:none;margin:0 16px;padding:12px 16px;border-radius:14px;background:var(--amber-soft);
+    color:var(--ink);font-size:14px;align-items:center;gap:10px}
+  #pwa-update.show{display:flex}
+  #pwa-update button{margin-left:auto;border:0;background:var(--accent);color:var(--accent-ink);
+    border-radius:999px;padding:7px 16px;font-weight:700;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="pwa-bar">
+  <span class="ver">里程請領 v1.0.0</span>
+  <button id="pwa-check" type="button">檢查更新</button>
+  <button id="pwa-install" class="primary" type="button" hidden>安裝 App</button>
+</div>
+<div id="pwa-update" role="alert"><span>有新版本可用，更新後即可使用最新功能。</span><button id="pwa-reload" type="button">立即更新</button></div>
+
+<main class="wrap">
+  <p class="lede">輸入起訖地點，查詢實際道路里程，換算<strong>來回兩趟</strong>可請領金額。汽車每公里 <strong>3 元</strong>、機車每公里 <strong>2 元</strong>，金額四捨五入至整數元。</p>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="form-title">
+      <h2 id="form-title">查詢路線</h2>
+      <form id="query-form">
+        <label class="field" for="origin">起始地點</label>
+        <div class="input-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5a9.5 9.5 0 1 0 9.5 9.5"/><path d="M12 2.5v3M21.5 12h-3"/></svg>
+          <input type="text" id="origin" placeholder="例：彰化縣政府" autocomplete="off" enterkeyhint="next">
+        </div>
+        <div class="default-bar">
+          <button type="button" class="btn-ghost" id="save-default">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/></svg>
+            設為預設起點
+          </button>
+          <span class="default-note" id="default-note">尚未設定預設起點</span>
+          <button type="button" class="btn-text" id="clear-default" hidden>清除預設</button>
+        </div>
+
+        <div class="route-line" aria-hidden="true">
+          <span class="dots"></span>
+          <button type="button" class="swap" id="swap" aria-label="交換起訖地點">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v13M7 4 3.5 7.5M7 4l3.5 3.5M17 20V7M17 20l3.5-3.5M17 20l-3.5-3.5"/></svg>
+            交換
+          </button>
+        </div>
+
+        <label class="field" for="destination">目的地</label>
+        <div class="input-row">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12.5l-2.8 3.8L17.5 11.5H5"/></svg>
+          <input type="text" id="destination" placeholder="例：臺中市政府" autocomplete="off" enterkeyhint="search">
+        </div>
+
+        <div class="vehicle" role="group" aria-label="交通工具">
+          <button type="button" id="veh-car" aria-pressed="true">
+            <svg viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.2-7.2A3 3 0 0 1 10 9.6h20a3 3 0 0 1 2.8 2.2L35 19"/><path d="M3.5 19h33v4.5h-4M3.5 23.5h4"/><circle cx="10.5" cy="23.5" r="2.6"/><circle cx="29.5" cy="23.5" r="2.6"/><path d="M13.1 23.5h13.8"/></svg>
+            <span><span class="v-name">汽車</span><span class="v-rate">每公里 3 元</span></span>
+          </button>
+          <button type="button" id="veh-moto" aria-pressed="false">
+            <svg viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="4.5"/><circle cx="32" cy="21" r="4.5"/><path d="M8 21l5-8h7l4 8M20 13l3.5-6h4M13 13h-3.5L7 8.5M24 21h8"/></svg>
+            <span><span class="v-name">機車</span><span class="v-rate">每公里 2 元</span></span>
+          </button>
+        </div>
+
+        <button type="submit" class="go" id="go">查詢里程並計算金額</button>
+        <p class="source-note">公里數由 OpenStreetMap 實際道路路線查詢（地點定位：Nominatim；路線：Valhalla），非 Google Maps 計算。下方附 Google Maps 路線預覽可對照；若請領須以 Google Maps 公里數為準，可在結果中手動修正公里數，金額會即時重算。</p>
+        <div class="error" id="error" role="alert"></div>
+      </form>
+    </section>
+
+    <div>
+      <section class="receipt" aria-labelledby="result-title" aria-live="polite">
+        <div id="empty-state" class="empty-state">
+          <div class="r-label" id="result-title">來回請領金額</div>
+          <div class="amount-row"><span class="amount">—<small>元</small></span></div>
+          <div class="example">
+            尚未查詢。計算方式：<b>單程公里 × 2（來回）× 每公里費率</b>，四捨五入至整數元。<br>
+            例：單程 20 公里，汽車 20 × 2 × 3 = <b>120 元</b>；機車 20 × 2 × 2 = <b>80 元</b>。
+          </div>
+        </div>
+
+        <div id="result" hidden>
+          <div class="r-label">來回請領金額</div>
+          <div class="r-route" id="r-route"></div>
+          <div class="r-resolved" id="r-resolved"></div>
+          <div class="amount-row">
+            <span class="amount"><span id="r-amount">0</span><small>元</small></span>
+            <span class="amount-tag" id="r-tag">來回兩趟</span>
+          </div>
+          <div class="formula" id="r-formula"></div>
+          <div class="stats">
+            <div class="stat"><div class="s-label">單程里程</div><div class="s-value"><span id="r-km">—</span> <small>公里</small></div></div>
+            <div class="stat"><div class="s-label">來回里程</div><div class="s-value"><span id="r-km2">—</span> <small>公里</small></div></div>
+            <div class="stat"><div class="s-label">預估車程</div><div class="s-value" id="r-time">—</div></div>
+          </div>
+          <div class="manual-box">
+            <label for="manual-km">手動修正單程公里數（以 Google Maps 顯示為準時填這裡）</label>
+            <div class="row">
+              <input type="number" id="manual-km" min="0" step="0.1" inputmode="decimal">
+              <span class="unit">公里</span>
+              <button type="button" class="restore" id="restore-km">還原查詢值</button>
+            </div>
+            <div class="manual-note" id="manual-note">修改後金額立即依新公里數重新計算。</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="map-box" id="map-box" hidden>
+        <iframe class="map-frame" id="map-frame" title="Google Maps 路線預覽" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        <div class="map-actions">
+          <a class="btn-map" id="map-link" href="#" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M19 13.5V19a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 19V7A1.5 1.5 0 0 1 5.5 5.5H11"/></svg>
+            在 Google Maps 開啟路線
+          </a>
+        </div>
+        <p class="map-note">預覽為 Google Maps 路線，僅供對照；上方公里數來源為 OpenStreetMap 道路路線，兩者可能略有差異。</p>
+      </div>
+
+      <section class="card history" aria-labelledby="history-title">
+        <div class="history-head">
+          <h2 id="history-title">查詢紀錄</h2>
+          <button type="button" class="btn-text" id="clear-history" hidden>清除全部</button>
+        </div>
+        <p class="history-empty" id="history-empty">還沒有紀錄。查詢後會列在這裡（僅本次開啟期間，關閉頁面後清除），點任一筆可帶回起訖地點重新查詢。</p>
+        <ul class="hist-list" id="hist-list"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var defaultOrigin = "";   // in-memory only; can also arrive via ?origin= in the URL
+  var historyRecords = [];  // in-memory only, cleared when the page closes
+  var RATES = { car: 3, moto: 2 };
+  var VEH_LABEL = { car: "汽車", moto: "機車" };
+
+  var $ = function(id){ return document.getElementById(id); };
+  var originEl = $("origin"), destEl = $("destination"), goBtn = $("go"), errorEl = $("error");
+  var vehicle = "car";
+  var current = null; // {id, origin, destination, vehicle, km, queriedKm, minutes, manual, resolvedOrigin, resolvedDest}
+  var busy = false;
+
+  function fmtKm(km){ return (Math.round(km*10)/10).toFixed(1); }
+  function amountFor(km, veh){ return Math.round(km * 2 * RATES[veh]); }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+  /* ---------- default origin ---------- */
+  function refreshDefaultUI(){
+    var note = $("default-note"), clearBtn = $("clear-default"), saveBtn = $("save-default");
+    if (defaultOrigin){
+      note.innerHTML = "預設起點：<b>" + esc(defaultOrigin) + "</b>。將此頁加入書籤，下次從書籤開啟會自動帶入";
+      clearBtn.hidden = false;
+      saveBtn.disabled = (originEl.value.trim() === defaultOrigin);
+    } else {
+      note.textContent = "尚未設定預設起點（設定後加入書籤，下次開啟自動帶入）";
+      clearBtn.hidden = true;
+      saveBtn.disabled = !originEl.value.trim();
+    }
+  }
+  function syncOriginParam(value){
+    try {
+      var url = value ? "?origin=" + encodeURIComponent(value) : window.location.pathname;
+      window.history.replaceState(null, "", url);
+    } catch(e){ /* sandboxed frame may refuse; in-memory default still works */ }
+  }
+  $("save-default").addEventListener("click", function(){
+    var v = originEl.value.trim();
+    if (!v){ showError("請先輸入起始地點，再設為預設起點。"); originEl.focus(); return; }
+    defaultOrigin = v;
+    syncOriginParam(v);
+    hideError();
+    refreshDefaultUI();
+    $("default-note").innerHTML = "已設預設起點：<b>" + esc(v) + "</b>。請將此頁加入書籤，下次從書籤開啟會自動帶入；本次使用期間也會記住";
+  });
+  $("clear-default").addEventListener("click", function(){
+    defaultOrigin = "";
+    syncOriginParam("");
+    refreshDefaultUI();
+  });
+  originEl.addEventListener("input", refreshDefaultUI);
+
+  try {
+    var paramOrigin = new URLSearchParams(window.location.search).get("origin");
+    if (paramOrigin && paramOrigin.trim()){
+      defaultOrigin = paramOrigin.trim();
+      originEl.value = defaultOrigin;
+    }
+  } catch(e){}
+  refreshDefaultUI();
+
+  $("swap").addEventListener("click", function(){
+    var t = originEl.value; originEl.value = destEl.value; destEl.value = t;
+    refreshDefaultUI();
+  });
+
+  /* ---------- vehicle ---------- */
+  function setVehicle(v, fromUser){
+    vehicle = v;
+    $("veh-car").setAttribute("aria-pressed", v === "car" ? "true" : "false");
+    $("veh-moto").setAttribute("aria-pressed", v === "moto" ? "true" : "false");
+    if (current){
+      current.vehicle = v;
+      updateMapLinks(current.origin, current.destination, v);
+      if (current.manual){
+        renderResult();
+        saveHistoryEntry(current);
+      } else if (fromUser && !busy){
+        // car / motorcycle routes can differ: re-query so km matches the vehicle
+        runQuery(current.origin, current.destination, true);
+      }
+    }
+  }
+  $("veh-car").addEventListener("click", function(){ if (vehicle !== "car") setVehicle("car", true); });
+  $("veh-moto").addEventListener("click", function(){ if (vehicle !== "moto") setVehicle("moto", true); });
+
+  /* ---------- error ---------- */
+  function showError(msg, withManualFallback){
+    var html = esc(msg);
+    if (withManualFallback){
+      html += '<div class="manual-fallback"><label for="fallback-km">若已知單程公里數，可直接輸入計算金額</label>' +
+        '<div class="row"><input type="number" id="fallback-km" min="0" step="0.1" inputmode="decimal" placeholder="單程公里數">' +
+        '<button type="button" id="fallback-go">計算金額</button></div></div>';
+    }
+    errorEl.innerHTML = html;
+    errorEl.classList.add("show");
+    if (withManualFallback){
+      $("fallback-go").addEventListener("click", function(){
+        var km = parseFloat($("fallback-km").value);
+        if (!isFinite(km) || km <= 0){ $("fallback-km").focus(); return; }
+        hideError();
+        current = {
+          id: Date.now(), origin: originEl.value.trim(), destination: destEl.value.trim(),
+          vehicle: vehicle, km: Math.round(km*10)/10, queriedKm: null, minutes: null,
+          manual: true, resolvedOrigin: "", resolvedDest: ""
+        };
+        renderResult();
+        updateMapLinks(current.origin, current.destination, vehicle);
+        saveHistoryEntry(current);
+      });
+    }
+  }
+  function hideError(){ errorEl.classList.remove("show"); errorEl.innerHTML = ""; }
+
+  /* ---------- geocode + route (OpenStreetMap) ---------- */
+  function parseCoords(text){
+    var m = text.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,，]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (!m) return null;
+    var lat = parseFloat(m[1]), lon = parseFloat(m[2]);
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    return { lat: lat, lon: lon, name: text.trim() };
+  }
+  function geocode(text){
+    var coords = parseCoords(text);
+    if (coords) return Promise.resolve(coords);
+    var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=zh-TW&q=" + encodeURIComponent(text);
+    return fetch(url, { headers: { "Accept": "application/json" } })
+      .then(function(r){ if (!r.ok) throw new Error("geocode-http"); return r.json(); })
+      .then(function(list){
+        if (!list || !list.length) return null;
+        return { lat: parseFloat(list[0].lat), lon: parseFloat(list[0].lon), name: list[0].display_name || text };
+      });
+  }
+  function routeKm(a, b, veh){
+    var body = {
+      locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }],
+      costing: veh === "moto" ? "motorcycle" : "auto",
+      units: "kilometers"
+    };
+    return fetch("https://valhalla1.openstreetmap.de/route", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function(r){
+      if (!r.ok) throw new Error("route-http");
+      return r.json();
+    }).then(function(data){
+      var s = data && data.trip && data.trip.summary;
+      if (!s || typeof s.length !== "number") throw new Error("route-empty");
+      return { km: s.length, minutes: (typeof s.time === "number") ? s.time / 60 : null };
+    });
+  }
+
+  function setBusy(on){
+    busy = on;
+    goBtn.disabled = on;
+    goBtn.textContent = on ? "查詢路線中…" : "查詢里程並計算金額";
+  }
+
+  function runQuery(origin, destination, keepCurrentId){
+    hideError();
+    setBusy(true);
+    var vehAtQuery = vehicle;
+    geocode(origin).then(function(a){
+      if (!a) throw { code: "origin-not-found" };
+      return geocode(destination).then(function(b){
+        if (!b) throw { code: "dest-not-found" };
+        return routeKm(a, b, vehAtQuery).then(function(r){
+          return { a: a, b: b, r: r };
+        });
+      });
+    }).then(function(res){
+      var km = Math.round(res.r.km * 10) / 10;
+      current = {
+        id: (keepCurrentId && current) ? current.id : Date.now(),
+        origin: origin, destination: destination, vehicle: vehAtQuery,
+        km: km, queriedKm: km, minutes: res.r.minutes, manual: false,
+        resolvedOrigin: res.a.name, resolvedDest: res.b.name
+      };
+      renderResult();
+      updateMapLinks(origin, destination, vehAtQuery);
+      saveHistoryEntry(current);
+    }).catch(function(err){
+      if (err && err.code === "origin-not-found"){
+        showError("找不到起始地點「" + origin + "」。請確認名稱，或加上縣市／完整地址再試一次（例：彰化市中山路二段416號）。", true);
+      } else if (err && err.code === "dest-not-found"){
+        showError("找不到目的地「" + destination + "」。請確認名稱，或加上縣市／完整地址再試一次（例：臺中市西屯區臺灣大道三段99號）。", true);
+      } else if (err && (err.message === "route-http" || err.message === "route-empty")){
+        showError("地點找到了，但查不到兩地之間的道路路線。請確認地點是否正確，或稍後再試。", true);
+      } else {
+        showError("查詢失敗，可能是網路連線問題。請檢查網路後再試一次。", true);
+      }
+    }).then(function(){ setBusy(false); });
+  }
+
+  $("query-form").addEventListener("submit", function(e){
+    e.preventDefault();
+    if (busy) return;
+    var origin = originEl.value.trim(), destination = destEl.value.trim();
+    if (!origin){ showError("請輸入起始地點。"); originEl.focus(); return; }
+    if (!destination){ showError("請輸入目的地。"); destEl.focus(); return; }
+    if (origin === destination){ showError("起始地點與目的地相同，請確認輸入。"); destEl.focus(); return; }
+    runQuery(origin, destination, false);
+  });
+
+  /* ---------- result rendering ---------- */
+  function renderResult(){
+    if (!current) return;
+    $("empty-state").hidden = true;
+    $("result").hidden = false;
+    var km = current.km, rate = RATES[current.vehicle];
+    var amount = amountFor(km, current.vehicle);
+    $("r-route").innerHTML = esc(current.origin) + '<span class="arrow">→</span>' + esc(current.destination);
+    var resolved = "";
+    if (current.resolvedOrigin && current.resolvedOrigin !== current.origin) resolved += "起點定位：" + current.resolvedOrigin;
+    if (current.resolvedDest && current.resolvedDest !== current.destination) resolved += (resolved ? "　" : "") + "終點定位：" + current.resolvedDest;
+    $("r-resolved").textContent = resolved;
+    $("r-resolved").style.display = resolved ? "" : "none";
+    $("r-amount").textContent = amount.toLocaleString("zh-TW");
+    $("r-tag").textContent = VEH_LABEL[current.vehicle] + "・來回兩趟";
+    $("r-formula").innerHTML =
+      fmtKm(km) + " 公里 × 2（來回）× " + rate + " 元 ＝ " + amount.toLocaleString("zh-TW") + " 元" +
+      '<br><span class="dim">' + (current.manual && current.queriedKm === null
+        ? "公里數為手動輸入，金額四捨五入至整數元"
+        : current.manual
+          ? "公里數已手動修正（查詢值 " + fmtKm(current.queriedKm) + " 公里），金額四捨五入至整數元"
+          : "公里數來源：OpenStreetMap 道路路線，取至小數一位計算，金額四捨五入至整數元") + "</span>";
+    $("r-km").textContent = fmtKm(km);
+    $("r-km2").textContent = fmtKm(km * 2);
+    if (current.minutes != null && !current.manual){
+      var mins = Math.round(current.minutes);
+      $("r-time").innerHTML = mins >= 60
+        ? Math.floor(mins/60) + " <small>小時</small> " + (mins % 60) + " <small>分</small>"
+        : mins + " <small>分鐘</small>";
+    } else {
+      $("r-time").textContent = "—";
+    }
+    var manualEl = $("manual-km");
+    if (document.activeElement !== manualEl) manualEl.value = fmtKm(km);
+    $("restore-km").classList.toggle("show", current.manual && current.queriedKm !== null);
+    $("manual-note").textContent = current.manual
+      ? "目前以手動公里數計算；切換汽車／機車只會換費率，不會覆蓋這個公里數。"
+      : "修改後金額立即依新公里數重新計算。";
+  }
+
+  $("manual-km").addEventListener("input", function(){
+    if (!current) return;
+    var km = parseFloat(this.value);
+    if (!isFinite(km) || km < 0) return;
+    current.km = Math.round(km * 10) / 10;
+    current.manual = current.queriedKm === null || current.km !== current.queriedKm;
+    renderResult();
+    saveHistoryEntry(current);
+  });
+  $("restore-km").addEventListener("click", function(){
+    if (!current || current.queriedKm === null) return;
+    current.km = current.queriedKm;
+    current.manual = false;
+    $("manual-km").value = fmtKm(current.km);
+    renderResult();
+    saveHistoryEntry(current);
+  });
+
+  /* ---------- Google Maps preview / link ---------- */
+  function updateMapLinks(origin, destination, veh){
+    var mode = veh === "moto" ? "two-wheeler" : "driving";
+    $("map-link").href = "https://www.google.com/maps/dir/?api=1&origin=" + encodeURIComponent(origin) +
+      "&destination=" + encodeURIComponent(destination) + "&travelmode=" + mode;
+    $("map-frame").src = "https://maps.google.com/maps?saddr=" + encodeURIComponent(origin) +
+      "&daddr=" + encodeURIComponent(destination) + "&output=embed";
+    $("map-box").hidden = false;
+  }
+
+  /* ---------- history (in-memory only) ---------- */
+  function loadHistory(){ return historyRecords; }
+  function storeHistory(list){ historyRecords = list.slice(0, 20); }
+  function saveHistoryEntry(entry){
+    var list = loadHistory();
+    var record = {
+      id: entry.id, origin: entry.origin, destination: entry.destination,
+      vehicle: entry.vehicle, km: entry.km, amount: amountFor(entry.km, entry.vehicle),
+      manual: !!entry.manual, ts: Date.now()
+    };
+    var idx = -1;
+    for (var i = 0; i < list.length; i++){ if (list[i].id === entry.id){ idx = i; break; } }
+    if (idx >= 0) list[idx] = record; else list.unshift(record);
+    storeHistory(list);
+    renderHistory();
+  }
+  function renderHistory(){
+    var list = loadHistory();
+    var ul = $("hist-list");
+    $("history-empty").style.display = list.length ? "none" : "";
+    $("clear-history").hidden = !list.length;
+    ul.innerHTML = "";
+    list.forEach(function(item){
+      var li = document.createElement("li");
+      li.className = "hist-row";
+      var d = new Date(item.ts);
+      var dateStr = d.getFullYear() + "/" + (d.getMonth()+1) + "/" + d.getDate();
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hist-item";
+      btn.innerHTML =
+        '<span class="h-main"><span class="h-route">' + esc(item.origin) + " → " + esc(item.destination) + "</span>" +
+        '<span class="h-meta" style="display:block">' + dateStr + "・" + VEH_LABEL[item.vehicle] + "・單程 " + fmtKm(item.km) + " 公里" + (item.manual ? "（手動修正）" : "") + "</span></span>" +
+        '<span class="h-amount">' + item.amount.toLocaleString("zh-TW") + " <small>元</small></span>";
+      btn.addEventListener("click", function(){
+        originEl.value = item.origin;
+        destEl.value = item.destination;
+        refreshDefaultUI();
+        setVehicle(item.vehicle, false);
+        if (!busy) runQuery(item.origin, item.destination, false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "hist-del";
+      del.setAttribute("aria-label", "刪除這筆紀錄");
+      del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2M6.5 7l1 12A1.5 1.5 0 0 0 9 20.5h6a1.5 1.5 0 0 0 1.5-1.5l1-12"/></svg>';
+      del.addEventListener("click", function(){
+        storeHistory(loadHistory().filter(function(x){ return x.id !== item.id; }));
+        renderHistory();
+      });
+      li.appendChild(btn);
+      li.appendChild(del);
+      ul.appendChild(li);
+    });
+  }
+  $("clear-history").addEventListener("click", function(){
+    historyRecords = [];
+    renderHistory();
+  });
+  renderHistory();
+})();
+</script>
+
+<script>
+(function(){
+  var deferredPrompt = null;
+  var installBtn = document.getElementById('pwa-install');
+  var checkBtn = document.getElementById('pwa-check');
+  var updateBar = document.getElementById('pwa-update');
+  var reloadBtn = document.getElementById('pwa-reload');
+  var newWorker = null;
+
+  window.addEventListener('beforeinstallprompt', function(e){
+    e.preventDefault(); deferredPrompt = e; installBtn.hidden = false;
+  });
+  installBtn.addEventListener('click', function(){
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function(){ deferredPrompt = null; installBtn.hidden = true; });
+    } else {
+      alert('iPhone/iPad：請點 Safari 的「分享」→「加入主畫面」。\nAndroid/電腦 Chrome：請點網址列右側的安裝圖示，或選單中的「安裝應用程式」。');
+    }
+  });
+  // iOS Safari never fires beforeinstallprompt; show the button with instructions.
+  var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (isIOS && !standalone) installBtn.hidden = false;
+  window.addEventListener('appinstalled', function(){ installBtn.hidden = true; });
+
+  reloadBtn.addEventListener('click', function(){
+    if (newWorker) newWorker.postMessage({type:'SKIP_WAITING'});
+  });
+  var refreshing = false;
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', function(){
+      if (refreshing) return; refreshing = true; location.reload();
+    });
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js').then(function(reg){
+        function track(worker){
+          worker.addEventListener('statechange', function(){
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              newWorker = worker; updateBar.classList.add('show');
+            }
+          });
+        }
+        if (reg.waiting && navigator.serviceWorker.controller) { newWorker = reg.waiting; updateBar.classList.add('show'); }
+        reg.addEventListener('updatefound', function(){ if (reg.installing) track(reg.installing); });
+        checkBtn.addEventListener('click', function(){
+          checkBtn.textContent = '檢查中…';
+          reg.update().then(function(){
+            setTimeout(function(){
+              checkBtn.textContent = '檢查更新';
+              if (!updateBar.classList.contains('show')) alert('目前已是最新版本。');
+            }, 600);
+          }).catch(function(){ checkBtn.textContent = '檢查更新'; alert('檢查更新失敗，請確認網路後再試。'); });
+        });
+        // Check for a new version every hour while the app stays open.
+        setInterval(function(){ reg.update().catch(function(){}); }, 60*60*1000);
+      }).catch(function(){ checkBtn.hidden = true; });
+    });
+  } else {
+    checkBtn.hidden = true;
+  }
+})();
+</script>
+</body>
+</html>

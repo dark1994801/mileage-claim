@@ -1,0 +1,26 @@
+{
+  "name": "里程查詢與請領金額計算",
+  "short_name": "里程請領",
+  "description": "輸入起訖地點查詢里程，依汽車或機車費率計算來回請領金額。",
+  "lang": "zh-Hant-TW",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#edf1ef",
+  "theme_color": "#0b6e5d",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
