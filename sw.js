@@ -1,5 +1,5 @@
 // 里程請領 PWA service worker
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const CACHE = 'mileage-claim-v' + VERSION;
 const APP_SHELL = [
   './',
