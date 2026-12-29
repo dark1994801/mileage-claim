@@ -181,6 +181,19 @@
   .hist-row .hist-item{flex:1}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   @media (prefers-reduced-motion: reduce){ *{transition:none!important} }
+
+  .fav-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .fav-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .fav-chip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);background:var(--panel2);
+    border-radius:999px;padding:4px 6px 4px 14px;font-size:14px}
+  .fav-chip button{border:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer;padding:2px}
+  .fav-chip .fav-del{color:var(--muted);font-weight:700;padding:2px 7px;border-radius:999px}
+  .rates-box{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:14px;padding:12px 14px;
+    border:1px solid var(--line);border-radius:14px;background:var(--panel2);font-size:14px}
+  .rates-title{font-weight:700}
+  .rates-box label{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+  .rates-box input{width:72px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;
+    background:var(--panel);color:var(--ink);font:inherit}
 </style>
 
 <meta name="theme-color" content="#0b6e5d" />
@@ -208,14 +221,14 @@
 </head>
 <body>
 <div id="pwa-bar">
-  <span class="ver">差旅費請領 v1.0.0 (作者:胡小智)</span>
+  <span class="ver">差旅費請領 v1.1.0 (作者:胡小智)</span>
   <button id="pwa-check" type="button">檢查更新</button>
   <button id="pwa-install" class="primary" type="button" hidden>安裝 App</button>
 </div>
 <div id="pwa-update" role="alert"><span>有新版本可用，更新後即可使用最新功能。</span><button id="pwa-reload" type="button">立即更新</button></div>
 
 <main class="wrap">
-  <p class="lede">輸入起訖地點，查詢實際道路里程，換算<strong>來回兩趟</strong>可請領金額。汽車每公里 <strong>3 元</strong>、機車每公里 <strong>2 元</strong>，金額四捨五入至整數元。本計算網站僅供參考，請出差人本誠信原則報支差旅費。</p>
+  <p class="lede">輸入起訖地點，查詢實際道路里程，換算<strong>來回兩趟</strong>可請領金額。汽車每公里 <strong><span id="lede-rate-car">3</span> 元</strong>、機車每公里 <strong><span id="lede-rate-moto">2</span> 元</strong>，金額四捨五入至整數元。本計算網站僅供參考，請出差人本誠信原則報支差旅費。</p>
 
   <div class="grid">
     <section class="card" aria-labelledby="form-title">
@@ -248,16 +261,28 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12.5l-2.8 3.8L17.5 11.5H5"/></svg>
           <input type="text" id="destination" placeholder="例：臺中市政府" autocomplete="off" enterkeyhint="search">
         </div>
+        <div class="fav-bar">
+          <button type="button" class="btn-ghost" id="add-fav">＋ 加入常用目的地</button>
+          <span class="default-note" id="fav-note">常用目的地會存在這台裝置，下次開啟還在</span>
+        </div>
+        <div class="fav-list" id="fav-list" aria-label="常用目的地"></div>
 
         <div class="vehicle" role="group" aria-label="交通工具">
           <button type="button" id="veh-car" aria-pressed="true">
             <svg viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l2.2-7.2A3 3 0 0 1 10 9.6h20a3 3 0 0 1 2.8 2.2L35 19"/><path d="M3.5 19h33v4.5h-4M3.5 23.5h4"/><circle cx="10.5" cy="23.5" r="2.6"/><circle cx="29.5" cy="23.5" r="2.6"/><path d="M13.1 23.5h13.8"/></svg>
-            <span><span class="v-name">汽車</span><span class="v-rate">每公里 3 元</span></span>
+            <span><span class="v-name">汽車</span><span class="v-rate">每公里 <span id="rate-label-car">3</span> 元</span></span>
           </button>
           <button type="button" id="veh-moto" aria-pressed="false">
             <svg viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="4.5"/><circle cx="32" cy="21" r="4.5"/><path d="M8 21l5-8h7l4 8M20 13l3.5-6h4M13 13h-3.5L7 8.5M24 21h8"/></svg>
-            <span><span class="v-name">機車</span><span class="v-rate">每公里 2 元</span></span>
+            <span><span class="v-name">機車</span><span class="v-rate">每公里 <span id="rate-label-moto">2</span> 元</span></span>
           </button>
+        </div>
+
+                <div class="rates-box">
+          <span class="rates-title">費率設定（元／公里）</span>
+          <label>汽車 <input type="number" id="rate-car" min="0" step="0.1" inputmode="decimal" value="3"></label>
+          <label>機車 <input type="number" id="rate-moto" min="0" step="0.1" inputmode="decimal" value="2"></label>
+          <button type="button" class="btn-text" id="reset-rates">還原 3／2 元</button>
         </div>
 
         <button type="submit" class="go" id="go">查詢里程並計算金額</button>
@@ -332,6 +357,16 @@
   var defaultOrigin = "";   // in-memory only; can also arrive via ?origin= in the URL
   var historyRecords = [];  // in-memory only, cleared when the page closes
   var RATES = { car: 3, moto: 2 };
+  var favorites = [];
+  function storeGet(k){ try { return window.localStorage.getItem(k); } catch(e){ return null; } }
+  function storeSet(k,v){ try { window.localStorage.setItem(k,v); } catch(e){} }
+  function storeDel(k){ try { window.localStorage.removeItem(k); } catch(e){} }
+  try {
+    var savedRates = JSON.parse(storeGet("mileage-rates") || "null");
+    if (savedRates && savedRates.car > 0 && savedRates.moto > 0) RATES = savedRates;
+    var savedFavs = JSON.parse(storeGet("mileage-favorites") || "[]");
+    if (Array.isArray(savedFavs)) favorites = savedFavs.filter(function(x){ return typeof x === "string" && x.trim(); });
+  } catch(e){}
   var VEH_LABEL = { car: "汽車", moto: "機車" };
 
   var $ = function(id){ return document.getElementById(id); };
@@ -367,6 +402,7 @@
     var v = originEl.value.trim();
     if (!v){ showError("請先輸入起始地點，再設為預設起點。"); originEl.focus(); return; }
     defaultOrigin = v;
+    storeSet("mileage-default-origin", v);
     syncOriginParam(v);
     hideError();
     refreshDefaultUI();
@@ -374,13 +410,14 @@
   });
   $("clear-default").addEventListener("click", function(){
     defaultOrigin = "";
+    storeDel("mileage-default-origin");
     syncOriginParam("");
     refreshDefaultUI();
   });
   originEl.addEventListener("input", refreshDefaultUI);
 
   try {
-    var paramOrigin = new URLSearchParams(window.location.search).get("origin");
+    var paramOrigin = new URLSearchParams(window.location.search).get("origin") || storeGet("mileage-default-origin");
     if (paramOrigin && paramOrigin.trim()){
       defaultOrigin = paramOrigin.trim();
       originEl.value = defaultOrigin;
@@ -392,6 +429,68 @@
     var t = originEl.value; originEl.value = destEl.value; destEl.value = t;
     refreshDefaultUI();
   });
+
+
+  /* ---------- rates & favorite destinations ---------- */
+  function fmtRate(r){ return String(Math.round(r*100)/100); }
+  function refreshRatesUI(){
+    $("rate-car").value = fmtRate(RATES.car);
+    $("rate-moto").value = fmtRate(RATES.moto);
+    $("rate-label-car").textContent = fmtRate(RATES.car);
+    $("rate-label-moto").textContent = fmtRate(RATES.moto);
+    $("lede-rate-car").textContent = fmtRate(RATES.car);
+    $("lede-rate-moto").textContent = fmtRate(RATES.moto);
+  }
+  function onRateChange(){
+    var car = parseFloat($("rate-car").value), moto = parseFloat($("rate-moto").value);
+    if (!(car > 0) || !(moto > 0)) return;
+    RATES = { car: car, moto: moto };
+    storeSet("mileage-rates", JSON.stringify(RATES));
+    refreshRatesUI();
+    if (current){ renderResult(); saveHistoryEntry(current); }
+  }
+  $("rate-car").addEventListener("input", onRateChange);
+  $("rate-moto").addEventListener("input", onRateChange);
+  $("reset-rates").addEventListener("click", function(){
+    RATES = { car: 3, moto: 2 };
+    storeSet("mileage-rates", JSON.stringify(RATES));
+    refreshRatesUI();
+    if (current){ renderResult(); saveHistoryEntry(current); }
+  });
+  refreshRatesUI();
+
+  function renderFavorites(){
+    var list = $("fav-list");
+    list.innerHTML = "";
+    favorites.forEach(function(name){
+      var chip = document.createElement("span"); chip.className = "fav-chip";
+      var pick = document.createElement("button"); pick.type = "button"; pick.textContent = name;
+      pick.setAttribute("aria-label", "選用常用目的地 " + name);
+      pick.addEventListener("click", function(){ destEl.value = name; hideError(); destEl.focus(); });
+      var del = document.createElement("button"); del.type = "button"; del.className = "fav-del"; del.textContent = "×";
+      del.setAttribute("aria-label", "刪除常用目的地 " + name);
+      del.addEventListener("click", function(){
+        favorites = favorites.filter(function(x){ return x !== name; });
+        storeSet("mileage-favorites", JSON.stringify(favorites));
+        renderFavorites();
+      });
+      chip.appendChild(pick); chip.appendChild(del); list.appendChild(chip);
+    });
+    $("fav-note").textContent = favorites.length
+      ? "點一下即可帶入目的地；× 可刪除"
+      : "常用目的地會存在這台裝置，下次開啟還在";
+  }
+  $("add-fav").addEventListener("click", function(){
+    var v = destEl.value.trim();
+    if (!v){ showError("請先輸入目的地，再加入常用目的地。"); destEl.focus(); return; }
+    if (favorites.indexOf(v) === -1){
+      favorites.push(v);
+      storeSet("mileage-favorites", JSON.stringify(favorites));
+    }
+    hideError();
+    renderFavorites();
+  });
+  renderFavorites();
 
   /* ---------- vehicle ---------- */
   function setVehicle(v, fromUser){
