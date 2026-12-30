@@ -234,7 +234,7 @@
 </head>
 <body>
 <div id="pwa-bar">
-  <span class="ver">差旅費請領 v2.2.0 (作者:胡小智⊙▽⊙)</span>
+  <span class="ver">差旅費請領 v2.2.1 (作者:胡小智⊙▽⊙)</span>
   <button id="pwa-check" type="button">檢查更新</button>
   <button id="pwa-install" class="primary" type="button" hidden>安裝 App</button>
 </div>
@@ -699,15 +699,19 @@
     return out;
   }
   function geocodeOnce(q){
-    var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&countrycodes=tw&accept-language=zh-TW&q=" + encodeURIComponent(q);
+    var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&countrycodes=tw&accept-language=zh-TW&q=" + encodeURIComponent(q);
     return fetch(url, { headers: { "Accept": "application/json" } })
       .then(function(r){ if (!r.ok) throw new Error("geocode-http"); return r.json(); })
       .then(function(list){
         if (!list || !list.length) return null;
-        var addr = list[0].address || {};
-        var county = addr.county || addr.city || addr.state || "";
-        return { lat: parseFloat(list[0].lat), lon: parseFloat(list[0].lon),
-                 name: list[0].display_name || q, county: county.replace(/台/g, "臺") };
+        var cands = list.map(function(item){
+          var addr = item.address || {};
+          var county = addr.county || addr.city || addr.state || "";
+          return { lat: parseFloat(item.lat), lon: parseFloat(item.lon),
+                   name: item.display_name || q, county: county.replace(/台/g, "臺") };
+        });
+        cands[0].candidates = cands;
+        return cands[0];
       });
   }
   function geocode(text){
@@ -752,6 +756,41 @@
     goBtn.textContent = on ? "查詢路線中…" : "查詢里程並計算金額";
   }
 
+  function straightKm(a, b){
+    var R = 6371, dLat = (b.lat - a.lat) * Math.PI / 180, dLon = (b.lon - a.lon) * Math.PI / 180;
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.asin(Math.sqrt(s));
+  }
+  function plausible(km, a, b){
+    return km <= Math.max(40, straightKm(a, b) * 2.5 + 20);
+  }
+  function routeWithFallback(a, b, veh){
+    return routeKm(a, b, veh).then(function(r){
+      if (plausible(r.km, a, b)) return { a: a, b: b, r: r };
+      var combos = [];
+      (a.candidates || [a]).forEach(function(ca){
+        (b.candidates || [b]).forEach(function(cb){
+          if (ca !== a || cb !== b) combos.push([ca, cb]);
+        });
+      });
+      var best = { a: a, b: b, r: r };
+      var chain = Promise.resolve();
+      combos.slice(0, 12).forEach(function(pair){
+        chain = chain.then(function(){
+          return routeKm(pair[0], pair[1], veh).then(function(rr){
+            if (rr.km < best.r.km) best = { a: pair[0], b: pair[1], r: rr };
+          }).catch(function(){});
+        });
+      });
+      return chain.then(function(){
+        if (!plausible(best.r.km, best.a, best.b)) best.suspect = true;
+        return best;
+      });
+    });
+  }
+
   function runQuery(origin, destination, keepCurrentId){
     hideError();
     setBusy(true);
@@ -760,9 +799,7 @@
       if (!a) throw { code: "origin-not-found" };
       return geocode(destination).then(function(b){
         if (!b) throw { code: "dest-not-found" };
-        return routeKm(a, b, vehAtQuery).then(function(r){
-          return { a: a, b: b, r: r };
-        });
+        return routeWithFallback(a, b, vehAtQuery);
       });
     }).then(function(res){
       var km = Math.round(res.r.km * 10) / 10;
@@ -772,6 +809,9 @@
         km: km, queriedKm: km, minutes: res.r.minutes, manual: false,
         resolvedOrigin: res.a.name, resolvedDest: res.b.name
       };
+      if (res.suspect){
+        current.resolvedDest += "⚠ 路線里程與兩地直線距離差距過大，可能定位到同名地點，請核對下方定位地點，必要時手動修正公里數。";
+      }
       if (res.a.approx || res.b.approx){
         current.resolvedDest += "（地址簡化定位，里程可能略有偏差）";
       }
