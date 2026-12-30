@@ -234,7 +234,7 @@
 </head>
 <body>
 <div id="pwa-bar">
-  <span class="ver">差旅費請領 v2.2.1 (作者:胡小智⊙▽⊙)</span>
+  <span class="ver">差旅費請領 v2.2.2 (作者:胡小智⊙▽⊙)</span>
   <button id="pwa-check" type="button">檢查更新</button>
   <button id="pwa-install" class="primary" type="button" hidden>安裝 App</button>
 </div>
@@ -279,7 +279,7 @@
         </div>
         <div class="fav-bar">
           <button type="button" class="btn-ghost" id="add-fav">＋ 加入常用目的地</button>
-          <span class="default-note" id="fav-note">可輸入簡稱或完整地址；查不到時會自動簡化地址再查</span>
+          <span class="default-note" id="fav-note">可輸入簡稱或完整地址，簡稱建議加鄉鎮市區（如：和美鎮和美國小）；查不到時會自動簡化地址再查</span>
         </div>
         <div class="fav-list" id="fav-list" aria-label="常用目的地"></div>
 
@@ -562,7 +562,7 @@
     });
     $("fav-note").textContent = favorites.length
       ? "點一下即可帶入目的地；× 可刪除"
-      : "可輸入簡稱或完整地址；查不到時會自動簡化地址再查";
+      : "可輸入簡稱或完整地址，簡稱建議加鄉鎮市區（如：和美鎮和美國小）；查不到時會自動簡化地址再查";
   }
   $("add-fav").addEventListener("click", function(){
     var v = destEl.value.trim();
@@ -766,6 +766,24 @@
   function plausible(km, a, b){
     return km <= Math.max(40, straightKm(a, b) * 2.5 + 20);
   }
+  function choosePair(a, b){
+    var primary = straightKm(a, b);
+    if (primary <= 50) return [a, b];
+    var best = [a, b], bestD = primary;
+    (a.candidates || [a]).forEach(function(ca){
+      (b.candidates || [b]).forEach(function(cb){
+        var d = straightKm(ca, cb);
+        if (d < bestD){ bestD = d; best = [ca, cb]; }
+      });
+    });
+    if (bestD < primary / 2){
+      if (a.approx) best[0].approx = true;
+      if (b.approx) best[1].approx = true;
+      best[0].candidates = a.candidates; best[1].candidates = b.candidates;
+      return best;
+    }
+    return [a, b];
+  }
   function routeWithFallback(a, b, veh){
     return routeKm(a, b, veh).then(function(r){
       if (plausible(r.km, a, b)) return { a: a, b: b, r: r };
@@ -799,7 +817,8 @@
       if (!a) throw { code: "origin-not-found" };
       return geocode(destination).then(function(b){
         if (!b) throw { code: "dest-not-found" };
-        return routeWithFallback(a, b, vehAtQuery);
+        var pair = choosePair(a, b);
+        return routeWithFallback(pair[0], pair[1], vehAtQuery);
       });
     }).then(function(res){
       var km = Math.round(res.r.km * 10) / 10;
