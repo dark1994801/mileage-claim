@@ -234,7 +234,7 @@
 </head>
 <body>
 <div id="pwa-bar">
-  <span class="ver">差旅費請領 v2.1.0 (作者:胡小智⊙▽⊙)</span>
+  <span class="ver">差旅費請領 v2.2.0 (作者:胡小智⊙▽⊙)</span>
   <button id="pwa-check" type="button">檢查更新</button>
   <button id="pwa-install" class="primary" type="button" hidden>安裝 App</button>
 </div>
@@ -279,7 +279,7 @@
         </div>
         <div class="fav-bar">
           <button type="button" class="btn-ghost" id="add-fav">＋ 加入常用目的地</button>
-          <span class="default-note" id="fav-note">常用目的地會存在這台裝置，下次開啟還在</span>
+          <span class="default-note" id="fav-note">可輸入簡稱或完整地址；查不到時會自動簡化地址再查</span>
         </div>
         <div class="fav-list" id="fav-list" aria-label="常用目的地"></div>
 
@@ -562,7 +562,7 @@
     });
     $("fav-note").textContent = favorites.length
       ? "點一下即可帶入目的地；× 可刪除"
-      : "常用目的地會存在這台裝置，下次開啟還在";
+      : "可輸入簡稱或完整地址；查不到時會自動簡化地址再查";
   }
   $("add-fav").addEventListener("click", function(){
     var v = destEl.value.trim();
@@ -679,10 +679,27 @@
     if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
     return { lat: lat, lon: lon, name: text.trim() };
   }
-  function geocode(text){
-    var coords = parseCoords(text);
-    if (coords) return Promise.resolve(coords);
-    var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=zh-TW&q=" + encodeURIComponent(text);
+  function geocodeVariants(text){
+    var seen = {}, out = [];
+    function add(v){
+      v = (v || "").replace(/\s+/g, "").trim();
+      if (v && !seen[v]){ seen[v] = 1; out.push(v); }
+    }
+    var t = text.trim();
+    add(t);
+    t = t.replace(/^\d{3,6}/, "");            // strip postal code
+    add(t);
+    add(t.replace(/[^縣市區鄉鎮]{1,4}里/, ""));   // strip 里
+    add(t.replace(/\d+巷.*$/, ""));            // strip 巷 and after
+    add(t.replace(/\d+號.*$/, ""));            // strip 號 and after
+    var m = t.match(/^(.*?(?:大道|路|街)(?:[一二三四五六七八九十\d]+段)?)/);
+    if (m) add(m[1]);                          // keep up to road + section
+    var m2 = t.match(/^(.*?[縣市][^縣市]{0,3}[區鄉鎮市])/);
+    if (m2) add(m2[1]);                        // fall back to district level
+    return out;
+  }
+  function geocodeOnce(q){
+    var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&countrycodes=tw&accept-language=zh-TW&q=" + encodeURIComponent(q);
     return fetch(url, { headers: { "Accept": "application/json" } })
       .then(function(r){ if (!r.ok) throw new Error("geocode-http"); return r.json(); })
       .then(function(list){
@@ -690,8 +707,24 @@
         var addr = list[0].address || {};
         var county = addr.county || addr.city || addr.state || "";
         return { lat: parseFloat(list[0].lat), lon: parseFloat(list[0].lon),
-                 name: list[0].display_name || text, county: county.replace(/台/g, "臺") };
+                 name: list[0].display_name || q, county: county.replace(/台/g, "臺") };
       });
+  }
+  function geocode(text){
+    var coords = parseCoords(text);
+    if (coords) return Promise.resolve(coords);
+    var variants = geocodeVariants(text);
+    var chain = Promise.resolve(null);
+    variants.forEach(function(q, i){
+      chain = chain.then(function(found){
+        if (found) return found;
+        return geocodeOnce(q).then(function(r){
+          if (r && i > 0) r.approx = true;
+          return r;
+        });
+      });
+    });
+    return chain;
   }
   function routeKm(a, b, veh){
     var body = {
@@ -739,6 +772,9 @@
         km: km, queriedKm: km, minutes: res.r.minutes, manual: false,
         resolvedOrigin: res.a.name, resolvedDest: res.b.name
       };
+      if (res.a.approx || res.b.approx){
+        current.resolvedDest += "（地址簡化定位，里程可能略有偏差）";
+      }
       if (res.a.county && res.b.county){
         areaType = (res.a.county === res.b.county) ? "in" : "out";
         $("area-note").textContent = "自動判斷：" + res.a.county + " → " + res.b.county +
