@@ -1136,7 +1136,7 @@
     while (i > 0){ var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); }
     return s;
   }
-  function buildXlsx(rows, extraCells){
+  function buildXlsx(rows, extraCells, opts){
     var note = "本計算網站僅供參考，不負報支責任，請出差人本誠信原則覈實報支差旅費。\n如計算結果與 Google Map 有出入，建議以里程數較低者計算。";
     var widths = [];
     rows.forEach(function(r){
@@ -1146,17 +1146,18 @@
         widths[i] = Math.max(widths[i] || 0, len + 2);
       });
     });
+    if (opts && opts.widths) widths = opts.widths;
     var cols = widths.map(function(w, i){
       return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.min(42, Math.max(10, w)) + '" customWidth="1"/>';
     }).join("") + '<col min="12" max="12" width="72" customWidth="1"/>';
     var sheetRows = rows.map(function(r, ri){
       var cells = r.map(function(v, ci){
         var ref = colName(ci) + (ri + 1);
-        var style = ri === 0 ? 1 : 0;
+        var style = ri === 0 ? 1 : ((opts && opts.bordered) ? 3 : 0);
         if (typeof v === "number") return '<c r="' + ref + '" s="' + style + '"><v>' + v + "</v></c>";
         return '<c r="' + ref + '" s="' + style + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + "</t></is></c>";
       }).join("");
-      if (ri === 0){
+      if (ri === 0 && !(opts && opts.noNote)){
         cells += '<c r="L1" s="2" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(note) + "</t></is></c>";
       }
       (extraCells || []).forEach(function(ec){
@@ -1169,7 +1170,12 @@
     var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
-      "<cols>" + cols + "</cols><sheetData>" + sheetRows + "</sheetData></worksheet>";
+      "<cols>" + cols + "</cols><sheetData>" + sheetRows + "</sheetData>" +
+      ((opts && opts.merges && opts.merges.length)
+        ? '<mergeCells count="' + opts.merges.length + '">' +
+          opts.merges.map(function(m){ return '<mergeCell ref="' + m + '"/>'; }).join("") + "</mergeCells>"
+        : "") +
+      "</worksheet>";
     var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       '<fonts count="3">' +
@@ -1179,12 +1185,17 @@
       '<fills count="3"><fill><patternFill patternType="none"/></fill>' +
       '<fill><patternFill patternType="gray125"/></fill>' +
       '<fill><patternFill patternType="solid"><fgColor rgb="FF1F7A4D"/><bgColor rgb="FF1F7A4D"/></patternFill></fill></fills>' +
-      '<borders count="1"><border/></borders>' +
+      '<borders count="3"><border/>' +
+      '<border><left style="thin"><color rgb="FFD9D9D9"/></left><right style="thin"><color rgb="FFD9D9D9"/></right><top style="thin"><color rgb="FFD9D9D9"/></top><bottom style="thin"><color rgb="FFD9D9D9"/></bottom></border>' +
+      '<border><left style="medium"><color rgb="FFFF0000"/></left><right style="medium"><color rgb="FFFF0000"/></right><top style="medium"><color rgb="FFFF0000"/></top><bottom style="medium"><color rgb="FFFF0000"/></bottom></border></borders>' +
       '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-      '<cellXfs count="3">' +
+      '<cellXfs count="6">' +
       '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
       '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment horizontal="center"/></xf>' +
       '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment wrapText="1" vertical="top"/></xf>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1"/>' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="right"/></xf>' +
       "</cellXfs>" +
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
     var workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -1240,13 +1251,17 @@
     while (rows.length < 7) rows.push(["","",""]);
     var extra = [
       { ref: "F2", row: 2, style: 2, value: "附註說明：輸入機關所在地(G7)，出差地(B欄)請自行填列常去的機關，輸入完畢後請匯入至「出差領費請領金額試算」" },
-      { ref: "F7", row: 7, style: 0, value: "填入機關所在地：" },
-      { ref: "G7", row: 7, style: 0, value: source[0].origin }
+      { ref: "F7", row: 7, style: 5, value: "填入機關所在地：" },
+      { ref: "G7", row: 7, style: 4, value: source[0].origin }
     ];
     var d = new Date();
     var stamp = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
     var name = "常用目的地檔案_" + stamp + ".xlsx";
-    var blob = buildXlsx(rows, extra);
+    var blob = buildXlsx(rows, extra, {
+      noNote: true, bordered: true,
+      widths: [26, 30, 16, 10, 10, 20, 26],
+      merges: ["F2:K5"]
+    });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = name;
