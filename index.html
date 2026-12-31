@@ -158,6 +158,17 @@
   .btn-map svg{width:16px;height:16px}
   .map-note{font-size:12.5px;color:var(--muted);line-height:1.65;margin-top:10px}
 
+  /* csv */
+  .csv-note{font-size:13.5px;line-height:1.75;color:var(--muted);margin:10px 0}
+  .csv-note strong{color:var(--ink)}
+  .csv-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+  .csv-status{font-size:13.5px;color:var(--muted);margin:10px 0 0;line-height:1.7}
+  .csv-table-wrap{overflow-x:auto;margin-top:12px}
+  .csv-table{border-collapse:collapse;width:100%;font-size:13px;min-width:560px}
+  .csv-table th,.csv-table td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;white-space:nowrap}
+  .csv-table th{color:var(--muted);font-weight:700}
+  .csv-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+  .csv-fail{color:var(--danger)}
   /* history */
   .history{margin-top:16px}
   .history-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -234,7 +245,7 @@
 </head>
 <body>
 <div id="pwa-bar">
-  <span class="ver">差旅費請領 v2.2.3 (作者:胡小智⊙▽⊙)</span>
+  <span class="ver">差旅費請領 v2.3.0 (作者:胡小智⊙▽⊙)</span>
   <button id="pwa-check" type="button">檢查更新</button>
   <button id="pwa-install" class="primary" type="button" hidden>安裝 App</button>
 </div>
@@ -396,6 +407,19 @@
         <p class="map-note">預覽為 Google Maps 路線，僅供對照；上方公里數來源為 OpenStreetMap 道路路線，兩者可能略有差異。</p>
       </div>
 
+      <section class="card" aria-labelledby="csv-title">
+        <h2 id="csv-title">CSV 批次匯入／匯出</h2>
+        <p class="csv-note">匯入 CSV 時請這樣登打：<strong>A 欄登打機關所在地（起始地點）</strong>、<strong>B 欄登打出差地（目的地）</strong>，系統會逐筆計算里程數與請領金額。C 欄可選填交通工具（汽車／機車）、D 欄一日／半日、E 欄公差／公假，沒填就用畫面上目前的選擇。第一列可以放表頭，會自動略過。每筆查詢約需 1～2 秒，請耐心等候。</p>
+        <div class="csv-actions">
+          <button type="button" class="btn-ghost" id="csv-template">下載範例 CSV</button>
+          <button type="button" class="btn-ghost" id="csv-import-btn">匯入 CSV 計算</button>
+          <input type="file" id="csv-file" accept=".csv,text/csv" hidden>
+          <button type="button" class="btn-ghost" id="csv-export">匯出 CSV</button>
+        </div>
+        <p class="csv-status" id="csv-status">匯出會包含目前的查詢紀錄；匯入計算完成後，匯出改為匯入的計算結果，方便參照報支。</p>
+        <div class="csv-table-wrap" id="csv-table-wrap" hidden></div>
+      </section>
+
       <section class="card history" aria-labelledby="history-title">
         <div class="history-head">
           <h2 id="history-title">查詢紀錄</h2>
@@ -442,22 +466,23 @@
   function fmtKm(km){ return (Math.round(km*10)/10).toFixed(1); }
   function amountFor(km, veh){ return Math.round(km * 2 * RATES[veh]); }
   // Returns {transport, misc, total, miscRule, blocked}
-  function claimFor(km, veh){
+  function claimFor(km, veh, area, day, trip){
+    area = area || areaType; day = day || dayType; trip = trip || tripType;
     var transport = amountFor(km, veh);
-    if (areaType === "in" && km < 5){
+    if (area === "in" && km < 5){
       return { transport: 0, misc: 0, total: 0, blocked: true,
                miscRule: "縣內單程未滿 5 公里，交通費與雜費均無法請領" };
     }
     var cat, catLabel;
-    if (areaType === "out" && km >= 30){ cat = "out30"; catLabel = "縣外 30 公里以上"; }
-    else if (areaType === "out"){ cat = "out"; catLabel = "縣外未滿 30 公里"; }
+    if (area === "out" && km >= 30){ cat = "out30"; catLabel = "縣外 30 公里以上"; }
+    else if (area === "out"){ cat = "out"; catLabel = "縣外未滿 30 公里"; }
     else { cat = "in"; catLabel = "縣內 5 公里以上"; }
     var misc = 0, miscRule;
-    if (tripType === "leave"){
+    if (trip === "leave"){
       miscRule = "公假（具公差性質）不得請領雜費";
     } else {
-      misc = MISC[cat][dayType];
-      miscRule = catLabel + "・" + (dayType === "full" ? "一日" : "半日");
+      misc = MISC[cat][day];
+      miscRule = catLabel + "・" + (day === "full" ? "一日" : "半日");
     }
     return { transport: transport, misc: misc, total: transport + misc, blocked: false, miscRule: miscRule };
   }
@@ -946,9 +971,12 @@
   function storeHistory(list){ historyRecords = list.slice(0, 20); }
   function saveHistoryEntry(entry){
     var list = loadHistory();
+    var claim = claimFor(entry.km, entry.vehicle);
     var record = {
       id: entry.id, origin: entry.origin, destination: entry.destination,
-      vehicle: entry.vehicle, km: entry.km, amount: claimFor(entry.km, entry.vehicle).total,
+      vehicle: entry.vehicle, km: entry.km, amount: claim.total,
+      transport: claim.transport, misc: claim.misc,
+      area: areaType, day: dayType, trip: tripType,
       manual: !!entry.manual, ts: Date.now()
     };
     var idx = -1;
@@ -997,6 +1025,178 @@
       ul.appendChild(li);
     });
   }
+  /* ---------- CSV import / export ---------- */
+  var batchResults = null;
+  function csvCell(v){
+    v = (v === null || v === undefined) ? "" : String(v);
+    return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+  function downloadCsv(filename, rows){
+    var text = "\uFEFF" + rows.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n");
+    var blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function parseCsv(text){
+    var rows = [], row = [], cell = "", inQ = false, i, c;
+    text = text.replace(/^\uFEFF/, "");
+    for (i = 0; i < text.length; i++){
+      c = text[i];
+      if (inQ){
+        if (c === '"'){
+          if (text[i + 1] === '"'){ cell += '"'; i++; } else inQ = false;
+        } else cell += c;
+      } else if (c === '"') inQ = true;
+      else if (c === ","){ row.push(cell); cell = ""; }
+      else if (c === "\n" || c === "\r"){
+        if (c === "\r" && text[i + 1] === "\n") i++;
+        row.push(cell); cell = "";
+        if (row.some(function(x){ return x.trim() !== ""; })) rows.push(row);
+        row = [];
+      } else cell += c;
+    }
+    row.push(cell);
+    if (row.some(function(x){ return x.trim() !== ""; })) rows.push(row);
+    return rows;
+  }
+  var CSV_HEADER = ["機關所在地","出差地","交通工具","一日/半日","公差/公假","縣內/縣外","單程公里","來回公里","交通費","雜費","請領金額合計","備註"];
+  function resultRow(r){
+    return [r.origin, r.destination, VEH_LABEL[r.vehicle],
+      r.day === "half" ? "半日" : "一日",
+      r.trip === "leave" ? "公假(具公差性質)" : "公差",
+      r.area === "out" ? "縣外" : "縣內",
+      r.km === null ? "" : r.km,
+      r.km === null ? "" : Math.round(r.km * 20) / 10,
+      r.transport, r.misc, r.amount, r.note || ""];
+  }
+  $("csv-template").addEventListener("click", function(){
+    downloadCsv("差旅費批次範例.csv", [
+      ["機關所在地","出差地","交通工具","一日/半日","公差/公假"],
+      ["彰化縣政府","福興鄉育新國小","汽車","一日","公差"],
+      ["彰化縣政府","和美鎮和美國小","機車","半日","公差"]
+    ]);
+  });
+  $("csv-export").addEventListener("click", function(){
+    var rows, name;
+    var d = new Date();
+    var stamp = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    if (batchResults && batchResults.length){
+      rows = [CSV_HEADER].concat(batchResults.map(resultRow));
+      name = "差旅費請領計算結果_" + stamp + ".csv";
+    } else {
+      var list = loadHistory();
+      if (!list.length){
+        $("csv-status").textContent = "目前沒有查詢紀錄可匯出，請先查詢一筆，或匯入 CSV 計算後再匯出。";
+        return;
+      }
+      rows = [CSV_HEADER].concat(list.map(function(item){
+        return resultRow({ origin: item.origin, destination: item.destination, vehicle: item.vehicle,
+          day: item.day || "full", trip: item.trip || "duty", area: item.area || "in",
+          km: item.km, transport: item.transport, misc: item.misc, amount: item.amount,
+          note: item.manual ? "公里數手動修正" : "" });
+      }));
+      name = "差旅費查詢紀錄_" + stamp + ".csv";
+    }
+    downloadCsv(name, rows);
+    $("csv-status").textContent = "已匯出 " + (rows.length - 1) + " 筆至 " + name + "，可用 Excel 開啟參照報支。";
+  });
+  function renderBatch(){
+    var wrap = $("csv-table-wrap");
+    if (!batchResults || !batchResults.length){ wrap.hidden = true; wrap.innerHTML = ""; return; }
+    var html = '<table class="csv-table"><thead><tr><th>機關所在地</th><th>出差地</th><th>單程公里</th><th>交通費</th><th>雜費</th><th>合計</th><th>備註</th></tr></thead><tbody>';
+    batchResults.forEach(function(r){
+      html += "<tr><td>" + esc(r.origin) + "</td><td>" + esc(r.destination) + "</td>" +
+        '<td class="num">' + (r.km === null ? "—" : fmtKm(r.km)) + "</td>" +
+        '<td class="num">' + (r.transport === "" ? "—" : r.transport.toLocaleString("zh-TW")) + "</td>" +
+        '<td class="num">' + (r.misc === "" ? "—" : r.misc.toLocaleString("zh-TW")) + "</td>" +
+        '<td class="num">' + (r.amount === "" ? "—" : r.amount.toLocaleString("zh-TW")) + "</td>" +
+        '<td class="' + (r.failed ? "csv-fail" : "") + '">' + esc(r.note || "") + "</td></tr>";
+    });
+    html += "</tbody></table>";
+    wrap.innerHTML = html;
+    wrap.hidden = false;
+  }
+  function sleep(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
+  $("csv-import-btn").addEventListener("click", function(){ $("csv-file").click(); });
+  $("csv-file").addEventListener("change", function(){
+    var file = this.files && this.files[0];
+    this.value = "";
+    if (!file) return;
+    file.arrayBuffer().then(function(buf){
+      var text = new TextDecoder("utf-8").decode(buf);
+      if (text.indexOf("\uFFFD") >= 0){
+        try { text = new TextDecoder("big5").decode(buf); } catch (e) {}
+      }
+      var rows = parseCsv(text);
+      if (rows.length && (/機關|起始|起點/.test(rows[0][0] || "") || /出差|目的|終點/.test(rows[0][1] || ""))){
+        rows = rows.slice(1);
+      }
+      rows = rows.filter(function(r){ return (r[0] || "").trim() && (r[1] || "").trim(); });
+      if (!rows.length){
+        $("csv-status").textContent = "讀不到有效資料。請確認 A 欄是機關所在地、B 欄是出差地，每列一筆。";
+        return;
+      }
+      if (rows.length > 100){
+        $("csv-status").textContent = "一次最多匯入 100 筆（每筆都要查詢路線），請分批匯入。";
+        return;
+      }
+      batchResults = [];
+      renderBatch();
+      $("csv-import-btn").disabled = true;
+      var chain = Promise.resolve();
+      rows.forEach(function(r, idx){
+        chain = chain.then(function(){
+          $("csv-status").textContent = "匯入計算中 " + (idx + 1) + " / " + rows.length + "：" + r[0].trim() + " → " + r[1].trim();
+          var origin = r[0].trim(), destination = r[1].trim();
+          var veh = /機車|摩托/.test(r[2] || "") ? "moto" : (/汽車/.test(r[2] || "") ? "car" : vehicle);
+          var day = /半日/.test(r[3] || "") ? "half" : (/一日/.test(r[3] || "") ? "full" : dayType);
+          var trip = /公假/.test(r[4] || "") ? "leave" : (/公差/.test(r[4] || "") ? "duty" : tripType);
+          return geocode(origin).then(function(a){
+            if (!a) throw new Error("找不到機關所在地");
+            return geocode(destination).then(function(b){
+              if (!b) throw new Error("找不到出差地");
+              var pair = choosePair(a, b);
+              return routeWithFallback(pair[0], pair[1], veh).then(function(res){
+                var km = Math.round(res.r.km * 10) / 10;
+                var area, note = "";
+                if (res.a.county && res.b.county) area = (res.a.county === res.b.county) ? "in" : "out";
+                else { area = areaType; note = "縣內/縣外無法自動判斷，以畫面選擇計"; }
+                if (res.a.approx || res.b.approx) note = (note ? note + "；" : "") + "地址簡化定位";
+                if (res.suspect) note = (note ? note + "；" : "") + "里程異常，請核對定位";
+                var claim = claimFor(km, veh, area, day, trip);
+                if (claim.blocked) note = (note ? note + "；" : "") + claim.miscRule;
+                batchResults.push({ origin: origin, destination: destination, vehicle: veh,
+                  day: day, trip: trip, area: area, km: km,
+                  transport: claim.transport, misc: claim.misc, amount: claim.total, note: note });
+              });
+            });
+          }).catch(function(err){
+            batchResults.push({ origin: origin, destination: destination, vehicle: veh,
+              day: day, trip: trip, area: areaType, km: null,
+              transport: "", misc: "", amount: "", failed: true,
+              note: (err && err.message) ? err.message : "查詢失敗" });
+          }).then(function(){
+            renderBatch();
+            return sleep(1100);
+          });
+        });
+      });
+      return chain.then(function(){
+        $("csv-import-btn").disabled = false;
+        var ok = batchResults.filter(function(x){ return !x.failed; }).length;
+        var total = batchResults.reduce(function(s, x){ return s + (typeof x.amount === "number" ? x.amount : 0); }, 0);
+        $("csv-status").textContent = "匯入計算完成：成功 " + ok + " 筆、失敗 " + (batchResults.length - ok) +
+          " 筆，請領金額合計 " + total.toLocaleString("zh-TW") + " 元。按「匯出 CSV」可下載結果參照報支。";
+      });
+    }).catch(function(){
+      $("csv-import-btn").disabled = false;
+      $("csv-status").textContent = "檔案讀取失敗，請確認是 CSV 檔案後再試一次。";
+    });
+  });
+
   $("clear-history").addEventListener("click", function(){
     historyRecords = [];
     renderHistory();
