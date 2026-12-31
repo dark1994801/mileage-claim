@@ -245,7 +245,7 @@
 </head>
 <body>
 <div id="pwa-bar">
-  <span class="ver">差旅費請領 v3.1.0 (作者:胡小智⊙▽⊙)</span>
+  <span class="ver">差旅費請領 v3.2.0 (作者:胡小智⊙▽⊙)</span>
   <button id="pwa-check" type="button">檢查更新</button>
   <button id="pwa-install" class="primary" type="button" hidden>安裝 App</button>
 </div>
@@ -409,9 +409,9 @@
 
       <section class="card" aria-labelledby="csv-title">
         <h2 id="csv-title">CSV／Excel 批次匯入・匯出</h2>
-        <p class="csv-note">匯入檔案時請這樣登打（支援 .csv、.xls、.xlsx、.xlsm，讀取第一個工作表）：<strong>A 欄登打機關所在地（起始地點）</strong>、<strong>B 欄登打出差地（目的地）</strong>，系統會逐筆計算里程數與請領金額。C 欄可選填交通工具（汽車／機車）、D 欄一日／半日、E 欄公差／公假，沒填就用畫面上目前的選擇。第一列可以放表頭，會自動略過。每筆查詢約需 1～2 秒，請耐心等候。</p>
+        <p class="csv-note">匯入檔案時請這樣登打（支援 .csv、.xls、.xlsx、.xlsm，讀取第一個工作表）：<strong>A 欄登打機關所在地（起始地點）</strong>、<strong>B 欄登打出差地（目的地）</strong>，系統會逐筆計算里程數與請領金額。C 欄可選填交通工具（汽車／機車）、D 欄一日／半日、E 欄公差／公假(具公差性質)，沒填就用畫面上目前的選擇；範例 Excel 的 C～E 欄已做成下拉選單，B 欄預留 100 列填寫。縣內／縣外預設縣內，查詢後判斷為縣外會自動切換。第一列可以放表頭，會自動略過。每筆查詢約需 1～2 秒，請耐心等候。</p>
         <div class="csv-actions">
-          <button type="button" class="btn-ghost" id="csv-template">下載範例 CSV</button>
+          <button type="button" class="btn-ghost" id="csv-template">下載範例 Excel</button>
           <button type="button" class="btn-ghost" id="csv-import-btn">匯入檔案計算</button>
           <input type="file" id="csv-file" accept=".csv,.xls,.xlsx,.xlsm,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden>
           <button type="button" class="btn-ghost" id="csv-export">匯出 CSV</button>
@@ -865,7 +865,9 @@
           "，為" + (areaType === "in" ? "縣內" : "縣外") + "（可手動更正）";
         refreshSeg();
       } else {
-        $("area-note").textContent = "無法自動判斷縣內／縣外，請手動選擇";
+        areaType = "in";
+        $("area-note").textContent = "無法自動判斷縣內／縣外，預設縣內（可手動更正）";
+        refreshSeg();
       }
       renderResult();
       updateMapLinks(origin, destination, vehAtQuery);
@@ -1062,7 +1064,7 @@
     if (row.some(function(x){ return x.trim() !== ""; })) rows.push(row);
     return rows;
   }
-  var CSV_HEADER = ["機關所在地","出差地","交通工具","一日/半日","公差/公假","縣內/縣外","單程公里","來回公里","交通費","雜費","請領金額合計","備註"];
+  var CSV_HEADER = ["機關所在地","出差地","交通工具","一日/半日","公差/公假(具公差性質)","縣內/縣外","單程公里","來回公里","交通費","雜費","請領金額合計","備註"];
   function resultRow(r){
     return [r.origin, r.destination, VEH_LABEL[r.vehicle],
       r.day === "half" ? "半日" : "一日",
@@ -1073,11 +1075,16 @@
       r.transport, r.misc, r.amount, r.note || ""];
   }
   $("csv-template").addEventListener("click", function(){
-    downloadCsv("差旅費批次範例.csv", [
-      ["機關所在地","出差地","交通工具","一日/半日","公差/公假"],
-      ["彰化縣政府","福興鄉育新國小","汽車","一日","公差"],
-      ["彰化縣政府","和美鎮和美國小","機車","半日","公差"]
-    ]);
+    var b64 = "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";
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "差旅費批次範例.xlsx";
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    $("csv-status").textContent = "範例 Excel 已下載：A 欄機關所在地預填福興鄉育新國小、B 欄出差地有 100 列可填寫，C～E 欄是下拉選單，沒填就用畫面上目前的選擇。";
   });
   $("csv-export").addEventListener("click", function(){
     var rows, name;
@@ -1167,7 +1174,7 @@
               var km = Math.round(res.r.km * 10) / 10;
               var area, note = "";
               if (res.a.county && res.b.county) area = (res.a.county === res.b.county) ? "in" : "out";
-              else { area = areaType; note = "縣內/縣外無法自動判斷，以畫面選擇計"; }
+              else { area = "in"; note = "縣內/縣外無法自動判斷，預設以縣內計"; }
               if (res.a.approx || res.b.approx) note = (note ? note + "；" : "") + "地址簡化定位";
               if (res.suspect) note = (note ? note + "；" : "") + "里程異常，請核對定位";
               var claim = claimFor(km, veh, area, day, trip);
