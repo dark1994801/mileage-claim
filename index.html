@@ -415,10 +415,10 @@
         <h2 id="csv-title">CSV／Excel 批次匯入・匯出</h2>
         <p class="csv-note">匯入檔案時請這樣登打（支援 .csv、.xls、.xlsx、.xlsm，讀取第一個工作表）：<strong>A 欄登打機關所在地（起始地點）</strong>、<strong>B 欄登打出差地（目的地）</strong>。C 欄顯示單程公里數。每筆查詢約需 1～2 秒，請耐心等候。</p>
         <div class="csv-actions">
-          <button type="button" class="btn-ghost" id="csv-template">下載範例 Excel</button>
-          <button type="button" class="btn-ghost" id="csv-import-btn">匯入檔案計算</button>
+          <button type="button" class="btn-ghost" id="csv-template">下載常用目的地範例檔案</button>
+          <button type="button" class="btn-ghost" id="csv-import-btn">匯入常用目的地檔案</button>
           <input type="file" id="csv-file" accept=".csv,.xls,.xlsx,.xlsm,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden>
-          <button type="button" class="btn-ghost" id="csv-export">匯出試算檔</button>
+          <button type="button" class="btn-ghost" id="csv-export">匯出金額試算檔</button>
         </div>
         <p class="csv-status" id="csv-status">匯入後先顯示單程公里數，逐一點選各列到上方查詢金額；匯出會將查詢結果匯成請領金額試算檔。</p>
         <div class="csv-table-wrap" id="csv-table-wrap" hidden></div>
@@ -1147,7 +1147,7 @@
     });
     var cols = widths.map(function(w, i){
       return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.min(42, Math.max(10, w)) + '" customWidth="1"/>';
-    }).join("") + '<col min="15" max="15" width="72" customWidth="1"/>';
+    }).join("") + '<col min="12" max="12" width="72" customWidth="1"/>';
     var sheetRows = rows.map(function(r, ri){
       var cells = r.map(function(v, ci){
         var ref = colName(ci) + (ri + 1);
@@ -1156,7 +1156,7 @@
         return '<c r="' + ref + '" s="' + style + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + "</t></is></c>";
       }).join("");
       if (ri === 0){
-        cells += '<c r="O1" s="2" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(note) + "</t></is></c>";
+        cells += '<c r="L1" s="2" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(note) + "</t></is></c>";
       }
       return '<row r="' + (ri + 1) + '"' + (ri === 0 ? ' ht="32" customHeight="1"' : "") + ">" + cells + "</row>";
     }).join("");
@@ -1396,7 +1396,7 @@
       var ok = batchResults.filter(function(x){ return !x.failed; }).length;
       var total = batchResults.reduce(function(s, x){ return s + (typeof x.amount === "number" ? x.amount : 0); }, 0);
       $("csv-status").textContent = "匯入完成：成功 " + ok + " 筆、失敗 " + (batchResults.length - ok) +
-        " 筆。請逐一點選各列，帶入上方查詢視窗依出差情況查詢金額；查完後按「匯出試算檔」匯成請領金額試算檔。";
+        " 筆。請逐一點選各列，帶入上方查詢視窗依出差情況查詢金額；查完後按「匯出金額試算檔」匯成請領金額試算檔。";
     });
   }
   $("csv-file").addEventListener("change", function(){
