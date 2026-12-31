@@ -419,6 +419,7 @@
           <button type="button" class="btn-ghost" id="csv-import-btn">匯入常用目的地檔案</button>
           <input type="file" id="csv-file" accept=".csv,.xls,.xlsx,.xlsm,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden>
           <button type="button" class="btn-ghost" id="csv-export">匯出金額試算檔</button>
+          <button type="button" class="btn-ghost" id="fav-export">匯出常用目的地檔案</button>
         </div>
         <p class="csv-status" id="csv-status">匯入後先顯示單程公里數，逐一點選各列到上方查詢金額；匯出會將查詢結果匯成請領金額試算檔。</p>
         <div class="csv-table-wrap" id="csv-table-wrap" hidden></div>
@@ -1135,7 +1136,7 @@
     while (i > 0){ var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); }
     return s;
   }
-  function buildXlsx(rows){
+  function buildXlsx(rows, extraCells){
     var note = "本計算網站僅供參考，不負報支責任，請出差人本誠信原則覈實報支差旅費。\n如計算結果與 Google Map 有出入，建議以里程數較低者計算。";
     var widths = [];
     rows.forEach(function(r){
@@ -1158,6 +1159,11 @@
       if (ri === 0){
         cells += '<c r="L1" s="2" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(note) + "</t></is></c>";
       }
+      (extraCells || []).forEach(function(ec){
+        if (ec.row === ri + 1){
+          cells += '<c r="' + ec.ref + '" s="' + (ec.style || 0) + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(ec.value) + "</t></is></c>";
+        }
+      });
       return '<row r="' + (ri + 1) + '"' + (ri === 0 ? ' ht="32" customHeight="1"' : "") + ">" + cells + "</row>";
     }).join("");
     var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -1219,6 +1225,34 @@
     document.body.appendChild(a); a.click();
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
     $("csv-status").textContent = "範例 Excel 已下載：A 欄機關所在地、B 欄出差地、C 欄單程公里數（可留空，匯入時自動查詢）；交通工具預設汽車、一日、公差。";
+  });
+  $("fav-export").addEventListener("click", function(){
+    var source = (batchResults && batchResults.length) ? batchResults : loadHistory();
+    if (!source.length){
+      $("csv-status").textContent = "目前沒有匯入或查詢的資料可匯出，請先匯入常用目的地檔案，或查詢一筆後再匯出。";
+      return;
+    }
+    var rows = [["機關所在地","出差地","單程公里數"]];
+    source.forEach(function(r){
+      rows.push([r.origin, r.destination,
+        (r.km === null || r.km === undefined) ? "" : (Math.round(r.km * 10) / 10).toFixed(1)]);
+    });
+    while (rows.length < 7) rows.push(["","",""]);
+    var extra = [
+      { ref: "F2", row: 2, style: 2, value: "附註說明：輸入機關所在地(G7)，出差地(B欄)請自行填列常去的機關，輸入完畢後請匯入至「出差領費請領金額試算」" },
+      { ref: "F7", row: 7, style: 0, value: "填入機關所在地：" },
+      { ref: "G7", row: 7, style: 0, value: source[0].origin }
+    ];
+    var d = new Date();
+    var stamp = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    var name = "常用目的地檔案_" + stamp + ".xlsx";
+    var blob = buildXlsx(rows, extra);
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    $("csv-status").textContent = "已匯出 " + source.length + " 筆至 " + name + "，C 欄已回填單程公里數，下次匯入可直接計算。";
   });
   $("csv-export").addEventListener("click", function(){
     var rows, name;
