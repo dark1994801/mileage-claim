@@ -246,7 +246,7 @@
 </head>
 <body>
 <div id="pwa-bar">
-  <span class="ver">差旅費請領 v3.2.0 (作者:胡小智⊙▽⊙)</span>
+  <span class="ver">差旅費請領 v3.3.0 (作者:胡小智⊙▽⊙)</span>
   <button id="pwa-check" type="button">檢查更新</button>
   <button id="pwa-install" class="primary" type="button" hidden>安裝 App</button>
 </div>
@@ -1162,6 +1162,31 @@
       document.head.appendChild(s);
     });
   }
+  function normalizePlace(s){
+    return (s || "").replace(/[\s　,，、。．.・\-—_()（）\[\]【】]/g, "").replace(/台/g, "臺").toLowerCase();
+  }
+  function similarPlace(a, b){
+    var x = normalizePlace(a), y = normalizePlace(b);
+    if (!x || !y) return false;
+    if (x === y) return true;
+    var shorter = x.length <= y.length ? x : y;
+    var longer = x.length <= y.length ? y : x;
+    return shorter.length >= 4 && longer.indexOf(shorter) >= 0 && shorter.length / longer.length >= 0.8;
+  }
+  function addFavoritesFromImport(rows){
+    var added = 0;
+    rows.forEach(function(r){
+      var dest = (r[1] || "").trim();
+      if (!dest) return;
+      var exists = favorites.some(function(f){ return similarPlace(f, dest); });
+      if (!exists){ favorites.push(dest); added++; }
+    });
+    if (added){
+      storeSet("mileage-favorites", JSON.stringify(favorites));
+      renderFavorites();
+    }
+    return added;
+  }
   function processImportRows(rows){
     rows = rows.map(function(r){
       return r.map(function(c){ return (c === null || c === undefined) ? "" : String(c); });
@@ -1178,6 +1203,7 @@
       $("csv-status").textContent = "一次最多匯入 100 筆（每筆都要查詢路線），請分批匯入。";
       return;
     }
+    addFavoritesFromImport(rows);
     batchResults = [];
     renderBatch();
     $("csv-import-btn").disabled = true;
