@@ -164,12 +164,15 @@
   .csv-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
   .csv-status{font-size:13.5px;color:var(--muted);margin:10px 0 0;line-height:1.7}
   .csv-table-wrap{overflow-x:auto;margin-top:12px}
-  .csv-table{border-collapse:collapse;width:100%;font-size:13px;min-width:560px}
+  .csv-table{border-collapse:collapse;width:100%;font-size:13px;min-width:480px}
+  .csv-table th:last-child,.csv-table td:last-child{width:72px}
   .csv-table th,.csv-table td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left;white-space:nowrap}
   .csv-table th{color:var(--muted);font-weight:700}
   .csv-table td.num{text-align:right;font-variant-numeric:tabular-nums}
   .csv-fail{color:var(--danger)}
-  .csv-km{width:76px;padding:5px 7px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;text-align:right}
+  .csv-row{cursor:pointer}
+  .csv-row:hover td{background:var(--surface-muted, rgba(0,0,0,.04))}
+  .csv-km{width:54px;padding:5px 7px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;text-align:right}
   /* history */
   .history{margin-top:16px}
   .history-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -410,14 +413,14 @@
 
       <section class="card" aria-labelledby="csv-title">
         <h2 id="csv-title">CSV／Excel 批次匯入・匯出</h2>
-        <p class="csv-note">匯入檔案時請這樣登打（支援 .csv、.xls、.xlsx、.xlsm，讀取第一個工作表）：<strong>A 欄登打機關所在地（起始地點）</strong>、<strong>B 欄登打出差地（目的地）</strong>，系統會逐筆計算里程數與請領金額。C 欄可選填交通工具（汽車／機車）、D 欄一日／半日、E 欄公差／公假(具公差性質)，沒填就用畫面上目前的選擇；範例 Excel 的 C～E 欄已預填汽車、一日、公差並做成下拉選單可更改，B 欄預留 100 列填寫。縣內／縣外預設縣內，查詢後判斷為縣外會自動切換。第一列可以放表頭，會自動略過。每筆查詢約需 1～2 秒，請耐心等候。</p>
+        <p class="csv-note">匯入檔案時請這樣登打（支援 .csv、.xls、.xlsx、.xlsm，讀取第一個工作表）：<strong>A 欄登打機關所在地（起始地點）</strong>、<strong>B 欄登打出差地（目的地）</strong>。C 欄顯示單程公里數。每筆查詢約需 1～2 秒，請耐心等候。</p>
         <div class="csv-actions">
           <button type="button" class="btn-ghost" id="csv-template">下載範例 Excel</button>
           <button type="button" class="btn-ghost" id="csv-import-btn">匯入檔案計算</button>
           <input type="file" id="csv-file" accept=".csv,.xls,.xlsx,.xlsm,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden>
-          <button type="button" class="btn-ghost" id="csv-export">匯出 CSV</button>
+          <button type="button" class="btn-ghost" id="csv-export">匯出試算檔</button>
         </div>
-        <p class="csv-status" id="csv-status">匯出會包含目前的查詢紀錄；匯入計算完成後，匯出改為匯入的計算結果，方便參照報支。</p>
+        <p class="csv-status" id="csv-status">匯入後先顯示單程公里數，逐一點選各列到上方查詢金額；匯出會將查詢結果匯成請領金額試算檔。</p>
         <div class="csv-table-wrap" id="csv-table-wrap" hidden></div>
       </section>
 
@@ -1072,18 +1075,141 @@
     if (row.some(function(x){ return x.trim() !== ""; })) rows.push(row);
     return rows;
   }
-  var CSV_HEADER = ["機關所在地","出差地","交通工具","一日/半日","公差/公假(具公差性質)","縣內/縣外","單程公里","來回公里","交通費","雜費","請領金額合計","備註"];
+  var CSV_HEADER = ["機關所在地","出差地","單程公里數","交通工具","一日/半日","公差/公假(具公差性質)","縣內/縣外","交通費","雜費","請領金額合計","備註"];
   function resultRow(r){
-    return [r.origin, r.destination, VEH_LABEL[r.vehicle],
+    return [r.origin, r.destination,
+      r.km === null ? "" : (Math.round(r.km * 10) / 10).toFixed(1),
+      VEH_LABEL[r.vehicle],
       r.day === "half" ? "半日" : "一日",
       r.trip === "leave" ? "公假(具公差性質)" : "公差",
       r.area === "out" ? "縣外" : "縣內",
-      r.km === null ? "" : r.km,
-      r.km === null ? "" : Math.round(r.km * 20) / 10,
       r.transport, r.misc, r.amount, r.note || ""];
   }
+  function crc32(bytes){
+    var table = crc32.table;
+    if (!table){
+      table = crc32.table = [];
+      for (var n = 0; n < 256; n++){
+        var c = n;
+        for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+        table[n] = c >>> 0;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zipStore(files){
+    var enc = new TextEncoder(), chunks = [], central = [], offset = 0;
+    files.forEach(function(f){
+      var name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+      var head = new DataView(new ArrayBuffer(30));
+      head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true);
+      head.setUint32(14, crc, true);
+      head.setUint32(18, data.length, true); head.setUint32(22, data.length, true);
+      head.setUint16(26, name.length, true);
+      chunks.push(new Uint8Array(head.buffer), name, data);
+      var cen = new DataView(new ArrayBuffer(46));
+      cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true);
+      cen.setUint32(16, crc, true);
+      cen.setUint32(20, data.length, true); cen.setUint32(24, data.length, true);
+      cen.setUint16(28, name.length, true);
+      cen.setUint32(42, offset, true);
+      central.push(new Uint8Array(cen.buffer), name);
+      offset += 30 + name.length + data.length;
+    });
+    var cenSize = central.reduce(function(s, c){ return s + c.length; }, 0);
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, cenSize, true); end.setUint32(16, offset, true);
+    return new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]),
+      { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+  function xmlEsc(s){
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function colName(i){
+    var s = "";
+    i++;
+    while (i > 0){ var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); }
+    return s;
+  }
+  function buildXlsx(rows){
+    var note = "本計算網站僅供參考，不負報支責任，請出差人本誠信原則覈實報支差旅費。\n如計算結果與 Google Map 有出入，建議以里程數較低者計算。";
+    var widths = [];
+    rows.forEach(function(r){
+      r.forEach(function(v, i){
+        var len = 0, s = String(v === null || v === undefined ? "" : v);
+        for (var j = 0; j < s.length; j++) len += s.charCodeAt(j) > 255 ? 2 : 1;
+        widths[i] = Math.max(widths[i] || 0, len + 2);
+      });
+    });
+    var cols = widths.map(function(w, i){
+      return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + Math.min(42, Math.max(10, w)) + '" customWidth="1"/>';
+    }).join("") + '<col min="15" max="15" width="72" customWidth="1"/>';
+    var sheetRows = rows.map(function(r, ri){
+      var cells = r.map(function(v, ci){
+        var ref = colName(ci) + (ri + 1);
+        var style = ri === 0 ? 1 : 0;
+        if (typeof v === "number") return '<c r="' + ref + '" s="' + style + '"><v>' + v + "</v></c>";
+        return '<c r="' + ref + '" s="' + style + '" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(v) + "</t></is></c>";
+      }).join("");
+      if (ri === 0){
+        cells += '<c r="O1" s="2" t="inlineStr"><is><t xml:space="preserve">' + xmlEsc(note) + "</t></is></c>";
+      }
+      return '<row r="' + (ri + 1) + '"' + (ri === 0 ? ' ht="32" customHeight="1"' : "") + ">" + cells + "</row>";
+    }).join("");
+    var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      "<cols>" + cols + "</cols><sheetData>" + sheetRows + "</sheetData></worksheet>";
+    var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="3">' +
+      '<font><name val="微軟正黑體"/><sz val="11"/></font>' +
+      '<font><name val="微軟正黑體"/><b/><color rgb="FFFFFFFF"/><sz val="11"/></font>' +
+      '<font><name val="微軟正黑體"/><color rgb="FFC00000"/><sz val="11"/></font></fonts>' +
+      '<fills count="3"><fill><patternFill patternType="none"/></fill>' +
+      '<fill><patternFill patternType="gray125"/></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FF1F7A4D"/><bgColor rgb="FF1F7A4D"/></patternFill></fill></fills>' +
+      '<borders count="1"><border/></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="3">' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment horizontal="center"/></xf>' +
+      '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment wrapText="1" vertical="top"/></xf>' +
+      "</cellXfs>" +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>";
+    var workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets><sheet name="請領金額試算" sheetId="1" r:id="rId1"/></sheets></workbook>';
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    var wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+    var types = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
+    return zipStore([
+      { name: "[Content_Types].xml", data: types },
+      { name: "_rels/.rels", data: rels },
+      { name: "xl/workbook.xml", data: workbook },
+      { name: "xl/_rels/workbook.xml.rels", data: wbRels },
+      { name: "xl/worksheets/sheet1.xml", data: sheet },
+      { name: "xl/styles.xml", data: styles }
+    ]);
+  }
   $("csv-template").addEventListener("click", function(){
-    var b64 = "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";
+    var b64 = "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";
     var bin = atob(b64), bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     var blob = new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
@@ -1092,49 +1218,64 @@
     a.download = "差旅費批次範例.xlsx";
     document.body.appendChild(a); a.click();
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
-    $("csv-status").textContent = "範例 Excel 已下載：A 欄機關所在地預填福興鄉育新國小、B 欄出差地有 100 列可填寫，C～E 欄已預填汽車、一日、公差，可用下拉選單更改。";
+    $("csv-status").textContent = "範例 Excel 已下載：A 欄機關所在地、B 欄出差地、C 欄單程公里數（可留空，匯入時自動查詢）；交通工具預設汽車、一日、公差。";
   });
   $("csv-export").addEventListener("click", function(){
     var rows, name;
     var d = new Date();
     var stamp = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
-    if (batchResults && batchResults.length){
-      rows = [CSV_HEADER].concat(batchResults.map(resultRow));
-      name = "差旅費請領計算結果_" + stamp + ".csv";
-    } else {
-      var list = loadHistory();
-      if (!list.length){
-        $("csv-status").textContent = "目前沒有查詢紀錄可匯出，請先查詢一筆，或匯入檔案計算後再匯出。";
-        return;
-      }
+    var list = loadHistory();
+    if (list.length){
       rows = [CSV_HEADER].concat(list.map(function(item){
         return resultRow({ origin: item.origin, destination: item.destination, vehicle: item.vehicle,
           day: item.day || "full", trip: item.trip || "duty", area: item.area || "in",
           km: item.km, transport: item.transport, misc: item.misc, amount: item.amount,
           note: item.manual ? "公里數手動修正" : "" });
       }));
-      name = "差旅費查詢紀錄_" + stamp + ".csv";
+      name = "請領金額試算檔_" + stamp + ".xlsx";
+    } else if (batchResults && batchResults.length){
+      rows = [CSV_HEADER].concat(batchResults.map(resultRow));
+      name = "請領金額試算檔_" + stamp + ".xlsx";
+    } else {
+      $("csv-status").textContent = "目前沒有查詢紀錄可匯出，請先點選匯入的各列查詢金額，或查詢一筆後再匯出。";
+      return;
     }
-    downloadCsv(name, rows);
+    var blob = buildXlsx(rows);
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
     $("csv-status").textContent = "已匯出 " + (rows.length - 1) + " 筆至 " + name + "，可用 Excel 開啟參照報支。";
   });
   function renderBatch(){
     var wrap = $("csv-table-wrap");
     if (!batchResults || !batchResults.length){ wrap.hidden = true; wrap.innerHTML = ""; return; }
-    var html = '<table class="csv-table"><thead><tr><th>機關所在地</th><th>出差地</th><th>單程公里</th><th>交通費</th><th>雜費</th><th>合計</th><th>備註</th></tr></thead><tbody>';
+    var html = '<table class="csv-table"><thead><tr><th>機關所在地</th><th>出差地</th><th>單程公里數</th></tr></thead><tbody>';
     batchResults.forEach(function(r, idx){
-      html += "<tr><td>" + esc(r.origin) + "</td><td>" + esc(r.destination) + "</td>" +
-        '<td class="num">' + (r.km === null ? "—" :
-          '<input class="csv-km" type="number" min="0" step="0.1" data-idx="' + idx + '" value="' + r.km + '" aria-label="單程公里，可修改">') + "</td>" +
-        '<td class="num">' + (r.transport === "" ? "—" : r.transport.toLocaleString("zh-TW")) + "</td>" +
-        '<td class="num">' + (r.misc === "" ? "—" : r.misc.toLocaleString("zh-TW")) + "</td>" +
-        '<td class="num">' + (r.amount === "" ? "—" : r.amount.toLocaleString("zh-TW")) + "</td>" +
-        '<td class="' + (r.failed ? "csv-fail" : "") + '">' + esc(r.note || "") + "</td></tr>";
+      html += '<tr class="csv-row" data-idx="' + idx + '" title="點選帶入上方查詢視窗查詢金額"><td>' + esc(r.origin) + "</td><td>" + esc(r.destination) + "</td>" +
+        '<td class="num">' + (r.km === null ? '<span class="csv-fail">查不到</span>' :
+          '<input class="csv-km" type="number" min="0" step="0.1" data-idx="' + idx + '" value="' + r.km + '" aria-label="單程公里數，可修改">') + "</td></tr>";
     });
     html += "</tbody></table>";
     wrap.innerHTML = html;
     wrap.hidden = false;
   }
+  $("csv-table-wrap").addEventListener("click", function(e){
+    if (e.target.classList && e.target.classList.contains("csv-km")) return;
+    var tr = e.target.closest ? e.target.closest(".csv-row") : null;
+    if (!tr) return;
+    var r = batchResults[parseInt(tr.getAttribute("data-idx"), 10)];
+    if (!r) return;
+    originEl.value = r.origin;
+    destEl.value = r.destination;
+    refreshDefaultUI();
+    setVehicle(r.vehicle, false);
+    dayType = r.day; tripType = r.trip; areaType = r.area;
+    refreshSeg();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!busy) runQuery(r.origin, r.destination, false);
+  });
   $("csv-table-wrap").addEventListener("change", function(e){
     var input = e.target;
     if (!input.classList || !input.classList.contains("csv-km")) return;
@@ -1147,8 +1288,7 @@
     if (!/里程手動修正/.test(r.note || "")) r.note = (r.note ? r.note + "；" : "") + "里程手動修正";
     renderBatch();
     var total = batchResults.reduce(function(s, x){ return s + (typeof x.amount === "number" ? x.amount : 0); }, 0);
-    $("csv-status").textContent = "已依修正後里程重新計算交通費與合計（雜費不變），目前請領金額合計 " +
-      total.toLocaleString("zh-TW") + " 元。按「匯出 CSV」可下載修正後結果。";
+    $("csv-status").textContent = "單程公里數已修正。點選該列可帶入上方查詢視窗，依出差情況查詢金額。";
   });
   function sleep(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
   $("csv-import-btn").addEventListener("click", function(){ $("csv-file").click(); });
@@ -1212,21 +1352,27 @@
       chain = chain.then(function(){
         $("csv-status").textContent = "匯入計算中 " + (idx + 1) + " / " + rows.length + "：" + r[0].trim() + " → " + r[1].trim();
         var origin = r[0].trim(), destination = r[1].trim();
-        var veh = /機車|摩托/.test(r[2] || "") ? "moto" : (/汽車/.test(r[2] || "") ? "car" : vehicle);
-        var day = /半日/.test(r[3] || "") ? "half" : (/一日/.test(r[3] || "") ? "full" : dayType);
-        var trip = /公假/.test(r[4] || "") ? "leave" : (/公差/.test(r[4] || "") ? "duty" : tripType);
+        var veh = /機車|摩托/.test((r[2] || "") + (r[3] || "")) ? "moto" : "car";
+        var day = /半日/.test((r[3] || "") + (r[4] || "")) ? "half" : "full";
+        var trip = /公假/.test((r[4] || "") + (r[5] || "")) ? "leave" : "duty";
+        var fileKm = parseFloat(r[2]);
+        var manualKm = (!isNaN(fileKm) && fileKm > 0) ? Math.round(fileKm * 10) / 10 : null;
         return geocode(origin).then(function(a){
           if (!a) throw new Error("找不到機關所在地");
           return geocode(destination).then(function(b){
             if (!b) throw new Error("找不到出差地");
             var pair = choosePair(a, b);
-            return routeWithFallback(pair[0], pair[1], veh).then(function(res){
+            var routePromise = (manualKm !== null)
+              ? Promise.resolve({ a: pair[0], b: pair[1], r: { km: manualKm }, manualFile: true })
+              : routeWithFallback(pair[0], pair[1], veh);
+            return routePromise.then(function(res){
               var km = Math.round(res.r.km * 10) / 10;
               var area, note = "";
               if (res.a.county && res.b.county) area = (res.a.county === res.b.county) ? "in" : "out";
               else { area = "in"; note = "縣內/縣外無法自動判斷，預設以縣內計"; }
               if (res.a.approx || res.b.approx) note = (note ? note + "；" : "") + "地址簡化定位";
               if (res.suspect) note = (note ? note + "；" : "") + "里程異常，請核對定位";
+              if (res.manualFile) note = (note ? note + "；" : "") + "里程依檔案C欄單程公里數登打";
               var claim = claimFor(km, veh, area, day, trip);
               if (claim.blocked) note = (note ? note + "；" : "") + claim.miscRule;
               batchResults.push({ origin: origin, destination: destination, vehicle: veh,
@@ -1249,8 +1395,8 @@
       $("csv-import-btn").disabled = false;
       var ok = batchResults.filter(function(x){ return !x.failed; }).length;
       var total = batchResults.reduce(function(s, x){ return s + (typeof x.amount === "number" ? x.amount : 0); }, 0);
-      $("csv-status").textContent = "匯入計算完成：成功 " + ok + " 筆、失敗 " + (batchResults.length - ok) +
-        " 筆，請領金額合計 " + total.toLocaleString("zh-TW") + " 元。單程公里可直接修改，交通費與合計會重新計算（雜費不變）。按「匯出 CSV」可下載結果參照報支。";
+      $("csv-status").textContent = "匯入完成：成功 " + ok + " 筆、失敗 " + (batchResults.length - ok) +
+        " 筆。請逐一點選各列，帶入上方查詢視窗依出差情況查詢金額；查完後按「匯出試算檔」匯成請領金額試算檔。";
     });
   }
   $("csv-file").addEventListener("change", function(){
@@ -1265,6 +1411,12 @@
           var wb = window.XLSX.read(buf, { type: "array" });
           var ws = wb.Sheets[wb.SheetNames[0]];
           var rows = window.XLSX.utils.sheet_to_json(ws, { header: 1, defval: "", raw: false });
+          var g7 = ws["G7"] && ws["G7"].v ? String(ws["G7"].v).trim() : "";
+          if (g7){
+            rows.forEach(function(r, i){
+              if (i > 0 && !(r[0] || "").trim() && (r[1] || "").trim()) r[0] = g7;
+            });
+          }
           processImportRows(rows);
         });
       }
