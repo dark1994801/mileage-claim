@@ -1035,8 +1035,11 @@
     }
     return geocode(text);
   }
-  originEl.addEventListener("input", function(){ if (pinned.origin && pinned.origin.text !== originEl.value.trim()) pinned.origin = null; });
-  destEl.addEventListener("input", function(){ if (pinned.dest && pinned.dest.text !== destEl.value.trim()) pinned.dest = null; });
+  function clearPinNote(){
+    $("pin-note").textContent = "找不到機關或目的地時，可在地圖上點選精準位置";
+  }
+  originEl.addEventListener("input", function(){ if (pinned.origin && pinned.origin.text !== originEl.value.trim()){ pinned.origin = null; clearPinNote(); } });
+  destEl.addEventListener("input", function(){ if (pinned.dest && pinned.dest.text !== destEl.value.trim()){ pinned.dest = null; clearPinNote(); } });
 
   var pinMap = null, pinMarkers = {}, pinTarget = "origin", leafletLoading = null;
   function loadLeaflet(){
