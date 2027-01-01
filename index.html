@@ -401,6 +401,7 @@
                 <button type="button" id="leg2-tze" aria-pressed="true">自強號</button>
                 <button type="button" id="leg2-chu" aria-pressed="false">莒光號</button>
                 <button type="button" id="leg2-local" aria-pressed="false">區間車</button>
+                <button type="button" id="leg2-cloud" aria-pressed="false">騰雲座艙</button>
               </div>
             </div>
             <div class="leg2-grid">
@@ -413,6 +414,7 @@
               <input type="number" id="leg2-fare" min="0" step="1" inputmode="numeric">
               <span>元 × 2（來回）＝ <b id="leg2-round">0</b> 元</span>
             </div>
+            <p class="misc-note" id="leg2-warn" hidden style="color:#c00000;font-weight:700">搭乘高鐵、火車商務車廂或相同之座位者，應檢附票根或購票證明文件，但當日往返或使用經費結報系統報支者，無須檢附。</p>
             <p class="misc-note" id="leg2-note">票價依台鐵里程費率試算，實際票價請以台鐵官網試算為準，可手動修正單程票價。</p>
           </div>
         </div>
@@ -1163,7 +1165,8 @@
   var TRA_RATES = {
     tze:   { label: "自強號", tiers: [3.39, 2.98, 2.81, 2.37, 2.20] },
     chu:   { label: "莒光號", tiers: [2.61, 2.30, 2.17, 1.83, 1.70] },
-    local: { label: "區間車", tiers: [2.18, 1.92, 1.81, 1.53, 1.42] }
+    local: { label: "區間車", tiers: [2.18, 1.92, 1.81, 1.53, 1.42] },
+    cloud: { label: "騰雲座艙", tiers: [3.39, 2.98, 2.81, 2.37, 2.20] }
   };
   var leg2Mode = "tra", leg2Train = "tze", leg2FareManual = false;
   function traDistanceKm(a, b){
@@ -1180,6 +1183,7 @@
       prev = bounds[i];
       if (dist <= bounds[i]) break;
     }
+    if (train === "cloud") return Math.round(total * 1.4) + 250;
     return Math.round(total);
   }
   function leg2Stations(){
@@ -1222,14 +1226,17 @@
     $("leg2-tra").setAttribute("aria-pressed", leg2Mode === "tra" ? "true" : "false");
     $("leg2-thsr").setAttribute("aria-pressed", leg2Mode === "thsr" ? "true" : "false");
     $("leg2-train-seg").style.display = leg2Mode === "tra" ? "" : "none";
-    ["tze", "chu", "local"].forEach(function(t){
+    ["tze", "chu", "local", "cloud"].forEach(function(t){
       $("leg2-" + t).setAttribute("aria-pressed", leg2Train === t ? "true" : "false");
     });
     if (!leg2FareManual) $("leg2-fare").value = leg2CalcFare();
     $("leg2-round").textContent = leg2Amount().round.toLocaleString("zh-TW");
+    $("leg2-warn").hidden = !(leg2Mode === "thsr" || leg2Train === "cloud");
     $("leg2-note").textContent = leg2Mode === "thsr"
       ? "票價為高鐵標準車廂對號座全票，實際票價請以高鐵官網為準，可手動修正單程票價。"
-      : "票價依台鐵里程費率試算（2025 年 6 月 23 日起新制），實際票價請以台鐵官網試算為準，可手動修正單程票價。";
+      : leg2Train === "cloud"
+        ? "騰雲座艙票價以自強號票價 × 1.4 ＋ 250 元餐飲服務費試算，實際票價請以台鐵官網試算為準，可手動修正單程票價。"
+        : "票價依台鐵里程費率試算（2025 年 6 月 23 日起新制），實際票價請以台鐵官網試算為準，可手動修正單程票價。";
     if (current) renderResult();
   }
   $("leg2-on").addEventListener("change", refreshLeg2);
@@ -1241,7 +1248,7 @@
     leg2Mode = "thsr"; leg2FareManual = false;
     fillLeg2Stations("彰化", "台北"); refreshLeg2();
   });
-  ["tze", "chu", "local"].forEach(function(t){
+  ["tze", "chu", "local", "cloud"].forEach(function(t){
     $("leg2-" + t).addEventListener("click", function(){
       leg2Train = t; leg2FareManual = false; refreshLeg2();
     });
