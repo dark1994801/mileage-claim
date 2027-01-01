@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>差旅費請領使用手冊</title>
+<style>
+  body{font-family:"Microsoft JhengHei","微軟正黑體",sans-serif;line-height:1.8;color:#1c2b26;max-width:820px;margin:0 auto;padding:24px 18px 60px;background:#f7faf8}
+  h1{color:#0b6e5d;font-size:26px;margin-bottom:4px}
+  h2{color:#0b6e5d;font-size:19px;margin-top:30px;border-bottom:2px solid #cfe3dc;padding-bottom:4px}
+  h3{font-size:16px;margin-top:18px}
+  .sub{color:#5a6b63}
+  ol,ul{padding-left:24px}
+  .warn{color:#c00000;font-weight:700}
+  .tip{background:#eef6f2;border-left:4px solid #0b6e5d;padding:10px 14px;border-radius:8px;margin:12px 0}
+  table{border-collapse:collapse;width:100%;margin:10px 0}
+  th,td{border:1px solid #cfe3dc;padding:7px 10px;text-align:left}
+  th{background:#0b6e5d;color:#fff}
+  @media print{body{background:#fff}}
+</style>
+</head>
+<body>
+<h1>差旅費請領使用手冊</h1>
+<p class="sub">出差旅費請領金額試算（作者：胡小智⊙▽⊙）<br>
+網址：https://dark1994801.github.io/mileage-claim/</p>
+
+<h2>一、這個工具做什麼</h2>
+<p>輸入起訖地點，查詢實際道路里程，換算來回兩趟可請領的交通費，並依縣內／縣外與里程級距計算出差雜費，合計請領金額。里程以 OpenStreetMap 實際道路路線查詢，畫面附 Google Maps 預覽對照。</p>
+<p class="warn">本計算網站僅供參考，不負報支責任，請出差人本誠信原則覈實報支差旅費。<br>
+如計算結果與 Google Map 有出入，建議以里程數較低者計算。</p>
+
+<h2>二、安裝到手機／電腦（像 App 一樣用）</h2>
+<ul>
+  <li><b>Android（Chrome）</b>：開啟網址後，點畫面上方「安裝 App」；若沒出現，點瀏覽器右上角選單 →「安裝應用程式」或「加入主畫面」。</li>
+  <li><b>iPhone／iPad（Safari）</b>：開啟網址 → 點下方「分享」圖示 →「加入主畫面」→「新增」。</li>
+  <li><b>電腦（Chrome／Edge）</b>：開啟網址 → 點網址列右側的安裝圖示，或畫面上方「安裝 App」。</li>
+</ul>
+<p>安裝後桌面會出現圖示，點開就是全螢幕 App；有新版本時畫面會提示「立即更新」。</p>
+
+<h2>三、單筆查詢（最常用）</h2>
+<ol>
+  <li><b>起始地點</b>：輸入機關所在地。可按「設為預設起點」，下次開啟自動帶入，不用重打。</li>
+  <li><b>目的地</b>：輸入出差地。可輸入簡稱或完整地址，簡稱建議加鄉鎮市區（如：福興鄉育新國小），避免同名地點定位到外縣市。</li>
+  <li>選<b>交通工具</b>（汽車／機車）、<b>公差／公假(具公差性質)</b>、<b>一日／半日</b>。</li>
+  <li>按「<b>查詢里程並計算金額</b>」，結果會顯示單程公里、交通費、雜費與請領金額合計，下方有 Google Maps 路線預覽可對照。</li>
+  <li>公里數如需修正，可直接改數字，金額會即時重算。</li>
+</ol>
+<div class="tip">查完的目的地可按「＋ 加入常用目的地」，下次點一下就帶入；常用目的地、預設起點、費率都存在你自己的裝置，不會跟別人互相干擾。</div>
+
+<h2>四、金額怎麼算</h2>
+<h3>交通費</h3>
+<p>單程公里數 × 2（來回）× 每公里費率，金額四捨五入至整數元。預設汽車每公里 3 元、機車每公里 2 元；費率可在畫面上更改（含小數），會保存在該裝置，也可還原預設。</p>
+<h3>出差雜費（以單程里程計，縣內／縣外以起始地點為基準）</h3>
+<table>
+  <tr><th>級距</th><th>一日</th><th>半日</th></tr>
+  <tr><td>縣外 30 公里以上</td><td>400 元</td><td>200 元</td></tr>
+  <tr><td>縣外未滿 30 公里</td><td>200 元</td><td>100 元</td></tr>
+  <tr><td>縣內 5 公里以上</td><td>200 元</td><td>100 元</td></tr>
+  <tr><td>縣內單程未滿 5 公里</td><td colspan="2">交通費與雜費均無法請領</td></tr>
+</table>
+<ul>
+  <li>縣內／縣外預設縣內，查詢後判斷為縣外會自動切換，也可手動更正。</li>
+  <li>選「公假(具公差性質)」時無法請領雜費，交通費照常計算。</li>
+  <li>雜費金額可更改並保存，也可還原預設。</li>
+  <li>出差雜費未達半日以半日計，超過半日但未達一日以一日計算。</li>
+</ul>
+
+<h2>五、批次匯入常用目的地（一次查很多筆）</h2>
+<ol>
+  <li>按「<b>下載常用目的地範例檔案</b>」，用 Excel 開啟。</li>
+  <li>在 <b>G7</b>（紅色粗框）填機關所在地，A 欄會自動填滿；<b>B 欄</b>逐列填常去的出差地；C 欄單程公里數可留空，匯入時自動查詢。</li>
+  <li>回到網頁按「<b>匯入常用目的地檔案</b>」，選剛填好的檔案（支援 .csv、.xls、.xlsx、.xlsm，讀取第一個工作表，一次最多 100 筆）。</li>
+  <li>匯入後先顯示每筆的單程公里數（可直接修正）；<b>點選每一列</b>會帶入上方查詢視窗，依出差情況（交通工具、一日／半日、公差／公假）查詢金額。</li>
+  <li>匯入的出差地會自動加入常用目的地，重複或很像的只顯示一個。</li>
+</ol>
+<h3>匯出</h3>
+<ul>
+  <li>「<b>匯出常用目的地檔案</b>」：把查詢／修正後的單程公里數回填 C 欄匯出，下次匯入直接依里程計算，不用重新查詢。</li>
+  <li>「<b>匯出金額試算檔</b>」：把查詢紀錄匯成 Excel 試算檔（最適欄寬、微軟正黑體），方便參照報支。</li>
+</ul>
+<div class="tip">匯入的檔案只在你自己的瀏覽器裡計算，不會上傳到任何地方；匯出檔案也在瀏覽器當場產生。不佔任何人的額度或空間。</div>
+
+<h2>六、常見問題</h2>
+<h3>查不到某個單位名稱？</h3>
+<p>地圖資料庫沒收錄該單位時，用名稱會查不到。改輸入完整地址，系統會自動簡化地址再查（結果會標註「地址簡化定位，里程可能略有偏差」），再對照 Google Maps 預覽，必要時手動修正公里數。</p>
+<h3>公里數差很多？</h3>
+<p>多半是同名地點定位到外縣市（如只輸入「和美國小」可能定位到新北市貢寮區）。簡稱前加鄉鎮市區（如：和美鎮和美國小），並核對結果下方的定位地點縣市是否正確。</p>
+<h3>跟 Google Map 公里數不一樣？</h3>
+<p>兩邊路線規劃可能略有差異。建議以里程數較低者計算，並可手動修正公里數後再報支。</p>
+<h3>換手機資料會不見嗎？</h3>
+<p>預設起點、常用目的地、費率存在該裝置瀏覽器。換裝置前可用「匯出常用目的地檔案」備份，新裝置再匯入即可。</p>
+</body>
+</html>
